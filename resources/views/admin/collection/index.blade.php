@@ -299,6 +299,12 @@
                         </article>
                     @endforeach
                 </div>
+
+                @if ($items->hasPages())
+                    <div class="library-pagination">
+                        {{ $items->links() }}
+                    </div>
+                @endif
             </section>
         @endif
     </div>

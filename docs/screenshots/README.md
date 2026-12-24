@@ -1,6 +1,6 @@
 # Screenshots
 
-Real ShelfVault screenshots should be committed here when the UI is ready to show publicly.
+These screenshots show a demo library with fictional titles and generated covers.
 
 Use stable, descriptive filenames so `README.md` links do not need to change often:
 

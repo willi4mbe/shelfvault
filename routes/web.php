@@ -37,8 +37,8 @@ Route::get('/library/{type}', [PublicLibraryController::class, 'type'])->name('l
 Route::get('/admin/login', [AdminAuthController::class, 'show'])->name('login');
 Route::post('/admin/login', [AdminAuthController::class, 'store'])->name('admin.login');
 Route::post('/admin/logout', [AdminAuthController::class, 'destroy'])->name('admin.logout');
-Route::get('/admin', [AdminDashboardController::class, 'index'])->name('admin');
-Route::prefix('admin')->name('admin.')->group(function (): void {
+Route::get('/admin', [AdminDashboardController::class, 'index'])->middleware('auth')->name('admin');
+Route::prefix('admin')->name('admin.')->middleware('auth')->group(function (): void {
     Route::get('/settings', [AdminSettingsController::class, 'index'])->name('settings.index');
     Route::post('/settings', [AdminSettingsController::class, 'update'])->name('settings.update');
     Route::put('/settings/library', [AdminSettingsController::class, 'updateLibrary'])->name('settings.library.update');

@@ -6,7 +6,6 @@ use App\Services\Installer\InstallationState;
 use App\Services\Metadata\BarcodeLookupService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 
 class AdminBarcodeLookupController extends Controller
 {
@@ -22,15 +21,6 @@ class AdminBarcodeLookupController extends Controller
                 'data' => [],
                 'source' => null,
             ], 404);
-        }
-
-        if (! Auth::check()) {
-            return response()->json([
-                'status' => 'unauthenticated',
-                'message' => __('admin.auth.failed'),
-                'data' => [],
-                'source' => null,
-            ], 401);
         }
 
         $validated = $request->validate([

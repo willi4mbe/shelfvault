@@ -56,17 +56,21 @@ final class ReleaseChecker
             return ReleaseCheckResult::unavailable($currentVersion);
         }
 
+        $normalizedVersion = $this->normalizedCurrentVersion($currentVersion);
+        // Beta installs follow beta releases; stable installs only see stable releases.
+        $allowPrereleases = str_contains($normalizedVersion, '-');
+
         $release = collect($payload)
             ->filter(fn (mixed $entry): bool => is_array($entry)
                 && ($entry['draft'] ?? true) === false
-                && ($entry['prerelease'] ?? true) === false)
+                && ($allowPrereleases || ($entry['prerelease'] ?? true) === false))
             ->map(fn (array $entry): ?ReleaseInfo => ReleaseInfo::fromGithubPayload($entry))
             ->filter()
-            ->sortByDesc(fn (ReleaseInfo $release): string => $release->publishedAt ?? '')
+            ->sort(fn (ReleaseInfo $a, ReleaseInfo $b): int => version_compare($b->version, $a->version))
             ->first();
 
         if (! $release instanceof ReleaseInfo) {
-            Log::info('ShelfVault update check found no stable GitHub release.');
+            Log::info('ShelfVault update check found no matching GitHub release.');
 
             return ReleaseCheckResult::unavailable($currentVersion);
         }

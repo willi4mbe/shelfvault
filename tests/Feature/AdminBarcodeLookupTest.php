@@ -4,9 +4,12 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Models\Item;
+use App\Services\ExternalServices\ExternalServiceSettings;
 use App\Services\Metadata\Providers\LocalItemBarcodeLookupProvider;
+use App\Services\Metadata\Providers\UpcItemDbBarcodeLookupProvider;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -22,7 +25,7 @@ class AdminBarcodeLookupTest extends TestCase
     {
         parent::setUp();
 
-        $this->defaultLockPath = storage_path('app/shelfvault/installed.lock');
+        $this->defaultLockPath = storage_path('framework/testing/default-installed.lock');
         $this->databasePath = storage_path('framework/testing/shelfvault-barcode.sqlite');
         $this->lockPath = storage_path('framework/testing/shelfvault-barcode.lock');
 
@@ -155,5 +158,67 @@ class AdminBarcodeLookupTest extends TestCase
             ->assertJsonPath('data.cover_path', 'covers/local-lookup.jpg')
             ->assertJsonPath('data.cover_url', Storage::disk('public')->url('covers/local-lookup.jpg'))
             ->assertJsonPath('data.description', 'Local description');
+    }
+
+    public function test_online_barcode_lookup_sends_nothing_until_it_is_enabled(): void
+    {
+        config(['barcode.providers' => [UpcItemDbBarcodeLookupProvider::class]]);
+        Http::fake();
+
+        $this->lookupBarcode()->assertJsonPath('status', 'no_source');
+
+        Http::assertNothingSent();
+    }
+
+    public function test_online_barcode_lookup_returns_a_searchable_title(): void
+    {
+        $this->enableOnlineLookup();
+        Http::fake(['api.upcitemdb.com/*' => Http::response(['items' => [
+            ['title' => 'Alien: Director\'s Cut (Remastered) - Blu-ray + Digital', 'images' => ['http://shop.example/a.jpg']],
+        ]])]);
+
+        $this->lookupBarcode()
+            ->assertOk()
+            ->assertJsonPath('status', 'found')
+            ->assertJsonPath('data.title', 'Alien: Director\'s Cut')
+            ->assertJsonPath('data.type', 'film')
+            ->assertJsonMissingPath('data.cover_url');
+    }
+
+    public function test_online_barcode_lookup_handles_unknown_codes_and_quota(): void
+    {
+        $this->enableOnlineLookup();
+        Http::fakeSequence()->push(['items' => []])->push([], 429);
+
+        $this->lookupBarcode()->assertOk()->assertJsonPath('status', 'not_found');
+        $this->lookupBarcode()->assertStatus(502)
+            ->assertJsonPath('message', __('admin.collection.metadata.barcode_service_error'));
+    }
+
+    public function test_scan_controls_only_appear_when_online_lookup_is_enabled(): void
+    {
+        $this->actingAs(User::query()->first());
+
+        $this->get(route('admin.collection.create'))->assertOk()->assertDontSee('openScanner()', false);
+
+        $this->enableOnlineLookup();
+
+        $this->get(route('admin.collection.create'))
+            ->assertOk()
+            ->assertSee('openScanner()', false)
+            ->assertSee('x-ref="scannerVideo"', false)
+            ->assertSee(__('admin.collection.lookup.search_by_barcode'));
+    }
+
+    private function enableOnlineLookup(): void
+    {
+        config(['barcode.providers' => [UpcItemDbBarcodeLookupProvider::class]]);
+        app(ExternalServiceSettings::class)->set('upcitemdb', 'enabled', '1', false);
+    }
+
+    private function lookupBarcode(): \Illuminate\Testing\TestResponse
+    {
+        return $this->actingAs(User::query()->first())
+            ->postJson(route('admin.collection.barcode-lookup'), ['barcode' => '1234567890123', 'type' => 'film']);
     }
 }

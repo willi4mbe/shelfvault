@@ -9,16 +9,18 @@ use App\Http\Requests\Admin\ItemUpsertRequest;
 use App\Models\Item;
 use App\Services\Installer\InstallationState;
 use App\Services\Library\LibrarySettings;
+use App\Services\Metadata\Providers\UpcItemDbBarcodeLookupProvider;
 use App\Support\AdminNavigation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\UploadedFile;
 use Illuminate\View\View;
 
 class AdminCollectionController extends Controller
 {
+    private const ITEMS_PER_PAGE = 50;
+
     public function index(
         InstallationState $installationState,
         Request $request,
@@ -28,10 +30,6 @@ class AdminCollectionController extends Controller
     {
         if (! $installationState->installed()) {
             return redirect()->to('/install.php');
-        }
-
-        if (! Auth::check()) {
-            return redirect()->route('login');
         }
 
         $filters = $this->filters($request, $librarySettings);
@@ -54,7 +52,9 @@ class AdminCollectionController extends Controller
 
         $items = $query
             ->orderByRaw('LOWER(COALESCE(sort_title, title)) asc')
-            ->get();
+            ->orderBy('id')
+            ->paginate(self::ITEMS_PER_PAGE)
+            ->withQueryString();
 
         return view('admin.collection.index', [
             'navigation' => $navigation->items($request->route()?->getName()),
@@ -78,10 +78,6 @@ class AdminCollectionController extends Controller
             return redirect()->to('/install.php');
         }
 
-        if (! Auth::check()) {
-            return redirect()->route('login');
-        }
-
         $type = old('type', '');
 
         return view('admin.collection.create', [
@@ -94,6 +90,7 @@ class AdminCollectionController extends Controller
             'backUrl' => route('admin.collection.index'),
             'locationsEnabled' => $librarySettings->locationsEnabled(),
             'locationOptions' => $librarySettings->locations(),
+            'barcodeLookupEnabled' => app(UpcItemDbBarcodeLookupProvider::class)->enabled(),
         ]);
     }
 
@@ -109,10 +106,6 @@ class AdminCollectionController extends Controller
             return redirect()->to('/install.php');
         }
 
-        if (! Auth::check()) {
-            return redirect()->route('login');
-        }
-
         return view('admin.collection.show', [
             'navigation' => $navigation->items($request->route()?->getName()),
             'item' => $item->load(['itemLoans' => fn ($query) => $query->active()]),
@@ -126,10 +119,6 @@ class AdminCollectionController extends Controller
     {
         if (! $installationState->installed()) {
             return redirect()->to('/install.php');
-        }
-
-        if (! Auth::check()) {
-            return redirect()->route('login');
         }
 
         $data = $request->normalizedData();
@@ -159,10 +148,6 @@ class AdminCollectionController extends Controller
             return redirect()->to('/install.php');
         }
 
-        if (! Auth::check()) {
-            return redirect()->route('login');
-        }
-
         $selectedType = old('type', $item->type?->value ?? ItemType::Film->value);
 
         return view('admin.collection.edit', [
@@ -175,6 +160,7 @@ class AdminCollectionController extends Controller
             'backUrl' => route('admin.collection.index'),
             'locationsEnabled' => $librarySettings->locationsEnabled(),
             'locationOptions' => $librarySettings->locations(),
+            'barcodeLookupEnabled' => app(UpcItemDbBarcodeLookupProvider::class)->enabled(),
         ]);
     }
 
@@ -182,10 +168,6 @@ class AdminCollectionController extends Controller
     {
         if (! $installationState->installed()) {
             return redirect()->to('/install.php');
-        }
-
-        if (! Auth::check()) {
-            return redirect()->route('login');
         }
 
         $originalCoverPath = $item->cover_path;
@@ -217,10 +199,6 @@ class AdminCollectionController extends Controller
     {
         if (! $installationState->installed()) {
             return redirect()->to('/install.php');
-        }
-
-        if (! Auth::check()) {
-            return redirect()->route('login');
         }
 
         $title = $item->title;

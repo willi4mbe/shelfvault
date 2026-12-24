@@ -16,7 +16,7 @@ class ExampleTest extends TestCase
     {
         parent::setUp();
 
-        $this->defaultLockPath = storage_path('app/shelfvault/installed.lock');
+        $this->defaultLockPath = storage_path('framework/testing/default-installed.lock');
         $this->lockPath = storage_path('framework/testing/shelfvault-example-installed.lock');
         File::delete($this->defaultLockPath);
         config(['shelfvault.installer.lock_path' => $this->lockPath]);

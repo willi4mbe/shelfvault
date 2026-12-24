@@ -48,6 +48,7 @@ $excludeFiles = [
     '.gitattributes',
     '.gitignore',
     '.npmrc',
+    '.webui_secret_key',
     'AGENTS.md',
     '.phpunit.result.cache',
     'auth.json',

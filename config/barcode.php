@@ -1,10 +1,14 @@
 <?php
 
-use App\Services\Metadata\Providers\NullBarcodeLookupProvider;
+use App\Services\Metadata\Providers\LocalItemBarcodeLookupProvider;
+use App\Services\Metadata\Providers\UpcItemDbBarcodeLookupProvider;
 
 return [
     'providers' => array_values(array_filter(array_map(
         static fn (string $provider): string => trim($provider),
-        explode(',', (string) env('SHELFVAULT_BARCODE_PROVIDERS', NullBarcodeLookupProvider::class))
+        explode(',', (string) env('SHELFVAULT_BARCODE_PROVIDERS', implode(',', [
+            LocalItemBarcodeLookupProvider::class,
+            UpcItemDbBarcodeLookupProvider::class,
+        ])))
     ))),
 ];

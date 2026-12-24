@@ -6,6 +6,7 @@
     $formType = old('type', $selectedType ?? ($item->type?->value ?? ''));
     $formPhysicalFormat = old('physical_format', $item->physical_format ?? '');
     $formHasErrors = $errors->any();
+    $barcodeLookupEnabled = $barcodeLookupEnabled ?? false;
     $itemToText = static function (?array $values): string {
         if (! is_array($values) || $values === []) {
             return '';
@@ -40,6 +41,9 @@
         formatOptions: @js($formatOptions),
         titleSearchUrl: @js(route('admin.collection.metadata.search')),
         importUrl: @js(route('admin.collection.metadata.import')),
+        @if ($barcodeLookupEnabled)
+        barcodeLookupUrl: @js(route('admin.collection.metadata.barcode.lookup')),
+        @endif
         labels: {
             choose: @js(__('admin.collection.lookup.choose')),
             searching: @js(__('admin.collection.lookup.searching')),
@@ -59,6 +63,15 @@
             coverRemoved: @js(__('admin.collection.metadata.cover_removed')),
             minutes: @js(__('admin.collection.unit.minutes')),
             close: @js(__('admin.collection.scanner.close')),
+            @if ($barcodeLookupEnabled)
+            enterBarcodeToSearch: @js(__('admin.collection.lookup.enter_barcode_to_search')),
+            enterValidBarcode: @js(__('admin.collection.lookup.enter_valid_barcode')),
+            cameraUnavailable: @js(__('admin.collection.scanner.camera_unavailable')),
+            cameraPermissionDenied: @js(__('admin.collection.scanner.camera_permission_denied')),
+            barcodeDetected: @js(__('admin.collection.scanner.barcode_detected')),
+            manualEntryAvailable: @js(__('admin.collection.scanner.manual_entry_available')),
+            placeBarcodeInFrame: @js(__('admin.collection.scanner.place_barcode_in_frame')),
+            @endif
         },
         typeLabels: {
             none: @js(__('admin.collection.create.choose_type')),
@@ -69,7 +82,7 @@
         },
     })"
     x-bind:style="'--media-accent: ' + currentAccent + ';'"
-    @keydown.escape.window="resultsOpen && closeResults()"
+    @keydown.escape.window="resultsOpen && closeResults(){!! $barcodeLookupEnabled ? '; scannerOpen && stopScanner()' : '' !!}"
     @barcode-cover-preview.window="coverPath = $event.detail.path ?? coverPath; coverPreviewUrl = $event.detail.url ?? coverPreviewUrl;"
 >
     <div class="admin-media-hero px-5 py-5 sm:px-6 sm:py-6 lg:p-8">
@@ -330,6 +343,17 @@
                         <label class="block space-y-2">
                             <span class="text-sm font-semibold text-zinc-700">{{ __('admin.collection.fields.barcode') }}</span>
                             <input type="text" name="barcode" x-model="barcode" @input="clearBarcodeState()" class="{{ $commonInputClass }}">
+                            @if ($barcodeLookupEnabled)
+                                <span class="flex flex-wrap gap-2">
+                                    <button type="button" class="admin-media-button admin-media-button-secondary text-xs" @click="openScanner()">
+                                        {{ __('admin.collection.scanner.scan') }}
+                                    </button>
+                                    <button type="button" class="admin-media-button admin-media-button-primary text-xs disabled:opacity-60" @click="searchBarcode()" :disabled="barcodeBusy">
+                                        {{ __('admin.collection.lookup.search_by_barcode') }}
+                                    </button>
+                                </span>
+                                <span x-cloak x-show="barcodeMessage" x-text="barcodeMessage" role="status" aria-live="polite" class="block text-xs font-medium text-zinc-500"></span>
+                            @endif
                         </label>
 
                         @if ($locationsEnabled ?? true)
@@ -535,7 +559,7 @@
 
     <div
         x-cloak
-        x-show="resultsOpen && resultsScope === 'title'"
+        x-show="{!! $barcodeLookupEnabled ? 'resultsOpen' : "resultsOpen && resultsScope === 'title'" !!}"
         x-transition.opacity
         class="fixed inset-0 z-50 grid place-items-center bg-black/72 px-3 py-4 backdrop-blur-sm sm:p-6"
         x-on:click.self="closeResults()"
@@ -584,11 +608,11 @@
                                         </div>
 
                                         <p x-cloak x-show="candidate.original_title && candidate.original_title !== candidate.title" class="truncate text-xs text-white/50" x-text="candidate.original_title"></p>
-                                        <p x-cloak x-show="candidate.platforms && candidate.platforms.length" class="truncate text-xs text-white/50" x-text="candidate.platforms.join(', ')"></p>
+                                        <p x-cloak x-show="candidate.platforms && candidate.platforms.length" class="truncate text-xs text-white/50" x-text="(candidate.platforms ?? []).join(', ')"></p>
                                         <p x-cloak x-show="candidate.min_players || candidate.max_players || candidate.play_time_minutes" class="truncate text-xs text-white/50" x-text="[candidate.min_players && candidate.max_players ? `${candidate.min_players}-${candidate.max_players}` : '', candidate.play_time_minutes ? `${candidate.play_time_minutes} ${labels.minutes}` : '', candidate.age_rating].filter(Boolean).join(' / ')"></p>
                                         <p x-cloak x-show="candidate.developer || candidate.publisher || candidate.designer" class="truncate text-xs text-white/50" x-text="[candidate.developer || candidate.designer, candidate.publisher].filter(Boolean).join(' / ')"></p>
-                                        <p x-cloak x-show="candidate.categories && candidate.categories.length" class="truncate text-xs text-white/50" x-text="candidate.categories.join(', ')"></p>
-                                        <p x-cloak x-show="candidate.mechanisms && candidate.mechanisms.length" class="truncate text-xs text-white/50" x-text="candidate.mechanisms.join(', ')"></p>
+                                        <p x-cloak x-show="candidate.categories && candidate.categories.length" class="truncate text-xs text-white/50" x-text="(candidate.categories ?? []).join(', ')"></p>
+                                        <p x-cloak x-show="candidate.mechanisms && candidate.mechanisms.length" class="truncate text-xs text-white/50" x-text="(candidate.mechanisms ?? []).join(', ')"></p>
                                     </div>
 
                                     <p x-cloak x-show="candidate.overview" class="line-clamp-3 text-xs leading-5 text-white/62" x-text="candidate.overview"></p>
@@ -624,4 +648,34 @@
             </div>
         </div>
     </div>
+
+    @if ($barcodeLookupEnabled)
+        <div
+            x-cloak
+            x-show="scannerOpen"
+            x-transition.opacity
+            class="fixed inset-0 z-50 grid place-items-center bg-black/72 px-3 py-4 backdrop-blur-sm sm:p-6"
+            x-on:click.self="stopScanner()"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="barcode-scanner-title"
+        >
+            <div class="admin-results-modal w-full max-w-lg overflow-hidden">
+                <div class="flex items-center justify-between gap-4 border-b border-white/10 px-4 py-4 sm:px-5">
+                    <h3 id="barcode-scanner-title" class="text-base font-semibold text-white">{{ __('admin.collection.scanner.scan_barcode') }}</h3>
+                    <button type="button" class="library-icon-button shrink-0" @click="stopScanner()" :aria-label="labels.close" :title="labels.close">
+                        <span aria-hidden="true" class="text-xl leading-none">&times;</span>
+                    </button>
+                </div>
+                <div class="space-y-3 p-4 sm:p-5">
+                    <div class="admin-media-scanner-video-shell">
+                        <video x-ref="scannerVideo" class="admin-media-scanner-video" muted playsinline></video>
+                        <div class="admin-media-scanner-frame" aria-hidden="true"></div>
+                    </div>
+                    <p x-cloak x-show="scannerError" x-text="scannerError" role="alert" class="text-sm font-semibold text-rose-300"></p>
+                    <p x-text="scannerMessage" role="status" aria-live="polite" class="text-sm text-white/70"></p>
+                </div>
+            </div>
+        </div>
+    @endif
 </section>

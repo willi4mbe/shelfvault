@@ -24,7 +24,7 @@ class AdminSettingsTest extends TestCase
     {
         parent::setUp();
 
-        $this->defaultLockPath = storage_path('app/shelfvault/installed.lock');
+        $this->defaultLockPath = storage_path('framework/testing/default-installed.lock');
         $this->databasePath = storage_path('framework/testing/shelfvault-settings.sqlite');
         $this->lockPath = storage_path('framework/testing/shelfvault-settings.lock');
 
@@ -232,6 +232,7 @@ class AdminSettingsTest extends TestCase
         $this->actingAs(User::query()->first())
             ->put(route('admin.settings.library.update'), [
                 'library_name' => 'William Media Library',
+                'guest_private_details' => '1',
                 'enabled_types' => ['film', 'board_game'],
                 'loans_enabled' => '1',
                 'library_visibility' => 'private',
@@ -251,6 +252,7 @@ class AdminSettingsTest extends TestCase
         $this->assertFalse($settings->isTypeEnabled('tv_series'));
         $this->assertFalse($settings->isTypeEnabled('video_game'));
         $this->assertSame('private', $settings->visibility());
+        $this->assertTrue($settings->guestsSeePrivateDetails());
         $this->assertSame('green', $settings->accentColor());
         $this->assertTrue($settings->locationsEnabled());
         $this->assertSame(['Salon', 'Salle de jeux', 'Cuisine'], $settings->locations());
@@ -454,5 +456,42 @@ class AdminSettingsTest extends TestCase
             'prerelease' => $prerelease,
             'published_at' => '2026-08-23T10:00:00Z',
         ];
+    }
+
+    public function test_beta_installs_are_offered_newer_betas_with_a_verified_archive(): void
+    {
+        config(['shelfvault.version' => '0.1.0-beta.9']);
+        $archive = 'https://github.com/willi4mbe/shelfvault/releases/download/v0.1.0-beta.10/ShelfVault-0.1.0-beta.10.zip';
+
+        Http::fake([
+            'https://api.github.com/repos/willi4mbe/shelfvault/releases' => Http::response([
+                $this->githubRelease('v0.1.0-beta.9', prerelease: true),
+                [...$this->githubRelease('v0.1.0-beta.10', prerelease: true), 'assets' => [[
+                    'name' => 'ShelfVault-0.1.0-beta.10.zip',
+                    'browser_download_url' => $archive,
+                    'digest' => 'sha256:'.str_repeat('a', 64),
+                ]]],
+            ], 200),
+        ]);
+
+        $check = app(\App\Services\Updates\UpdateService::class)->check();
+
+        $this->assertTrue($check->updateAvailable());
+        $this->assertSame('0.1.0-beta.10', $check->release?->version);
+        $this->assertSame($archive, $check->release?->zipUrl);
+        $this->assertSame(str_repeat('a', 64), $check->release?->sha256);
+    }
+
+    public function test_barcode_service_can_be_enabled(): void
+    {
+        $this->actingAs(User::query()->first())
+            ->put(route('admin.settings.external-services.update', 'upcitemdb'), ['settings' => ['enabled' => '1']])
+            ->assertRedirect(route('admin.settings.index'));
+
+        $this->assertSame('1', app(\App\Services\ExternalServices\ExternalServiceSettings::class)->get('upcitemdb', 'enabled'));
+
+        $this->get(route('admin.settings.index'))
+            ->assertOk()
+            ->assertSee(__('admin.settings.integrations.upcitemdb.title'));
     }
 }

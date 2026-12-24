@@ -6,7 +6,7 @@ Ce guide concerne le paquet beta pour un hébergement PHP classique, notamment o
 
 - PHP 8.3 ou plus récent.
 - Une base MySQL ou MariaDB vide.
-- Extensions PHP : `ctype`, `curl`, `dom`, `fileinfo`, `filter`, `hash`, `mbstring`, `openssl`, `pdo`, `pdo_mysql`, `session`, `tokenizer`, `xml`.
+- Extensions PHP : `ctype`, `curl`, `dom`, `fileinfo`, `filter`, `hash`, `mbstring`, `openssl`, `pdo`, `pdo_mysql`, `session`, `tokenizer`, `xml`, `zip`.
 - Chemins accessibles en écriture pendant l'installation : `storage/`, `storage/app/public/`, `storage/framework/`, `storage/logs/`, `bootstrap/cache/` et racine du projet.
 - Permissions conseillées : fichiers `640`/`644`, dossiers `755` ou `775` selon l'hébergeur. Éviter `777`.
 
@@ -61,6 +61,8 @@ Dans `Admin > Paramètres`, le réglage `Visibilité de la bibliothèque` contr�
 
 Le back-office reste toujours protégé.
 
+Les noms des emprunteurs, les notes personnelles et les emplacements sont masqués aux visiteurs par défaut. Activez `Montrer les détails privés aux visiteurs` pour les partager.
+
 ## Fournisseurs de métadonnées
 
 Les fournisseurs se configurent après installation dans `Admin > Paramètres` :
@@ -68,6 +70,7 @@ Les fournisseurs se configurent après installation dans `Admin > Paramètres` :
 - TMDb pour les films et séries.
 - IGDB pour les jeux vidéo.
 - BoardGameGeek pour les jeux de société.
+- UPCitemdb pour la recherche par code-barres. Désactivé par défaut, car les codes scannés sont envoyés à upcitemdb.com. Aucune clé n'est nécessaire ; l'offre gratuite a une limite quotidienne.
 
 Les ajouts manuels fonctionnent même sans fournisseur configuré.
 
@@ -103,7 +106,18 @@ Chemins préservés :
 - `storage/app/shelfvault/installed.lock`
 - `public/storage`
 
+Les fichiers `.htaccess` sont remplacés pour que les correctifs de sécurité atteignent les installations existantes. Le bloc de version PHP généré par cPanel est conservé, mais les autres règles personnalisées sont à remettre. Les anciens fichiers restent dans `storage/app/shelfvault/updates/<mise-a-jour>/rollback`.
+
 En cas d'échec pendant le remplacement ou les commandes post-update, ShelfVault restaure les fichiers remplacés depuis la copie de rollback. La restauration de base de données reste manuelle dans cette beta.
+
+## Restaurer une sauvegarde
+
+1. Extraire sur votre ordinateur le ZIP présent dans `storage/app/shelfvault/backups`.
+2. Dans phpMyAdmin, sélectionner la base ShelfVault et importer `database/database.sql`. **Cela remplace les tables ShelfVault et leur contenu actuel.**
+3. Copier `storage/app/public` depuis l'archive vers le même dossier sur le serveur.
+4. En cas de changement de serveur, reprendre `APP_KEY` depuis le `.env` archivé : sans elle, les clés API enregistrées sont illisibles.
+
+Les sauvegardes créées par la beta.6 ou une version antérieure ne contiennent que les données. Installer d'abord la même version, vider ses tables, puis importer.
 
 ## Construire un paquet beta
 

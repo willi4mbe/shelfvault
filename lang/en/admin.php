@@ -33,6 +33,7 @@ return [
         'password_label' => 'Password',
         'submit' => 'Sign in',
         'failed' => 'These credentials do not match our records.',
+        'throttled' => 'Too many sign-in attempts. Try again in :seconds seconds.',
         'sidebar_title' => 'Private sign-in',
         'sidebar_note' => 'Use Home to return to the public site.',
     ],
@@ -220,6 +221,8 @@ return [
         'visibility' => [
             'label' => 'Library visibility',
             'help' => 'Choose who can browse the read-only library. The admin area always stays protected.',
+            'private_details_title' => 'Show private details to visitors',
+            'private_details_help' => 'Borrower names, personal notes, and locations. Off by default: only the signed-in admin sees them.',
             'options' => [
                 'public' => [
                     'label' => 'Public',
@@ -301,6 +304,10 @@ return [
             'bgg' => [
                 'title' => 'BoardGameGeek',
                 'description' => 'Used to import board game names, covers, descriptions, players, play time, age, categories, mechanics, designers, and publishers.',
+            ],
+            'upcitemdb' => [
+                'title' => 'Barcode lookup (UPCitemdb)',
+                'description' => 'Optional and free, no key needed. Scanned barcodes are sent to upcitemdb.com to find a title. The free plan has a daily limit.',
             ],
             'omdb' => [
                 'title' => 'IMDb / OMDb',
@@ -453,6 +460,7 @@ return [
             'translation_not_configured' => 'No translation provider is configured, so the original IGDB description was kept.',
             'translation_failed' => 'The IGDB description could not be translated, so the original description was kept.',
             'barcode_source_unavailable' => 'No barcode metadata source is configured.',
+            'barcode_service_error' => 'The barcode service is unavailable or its daily limit has been reached. Try again later or search by title.',
             'physical_fields_manual' => 'Physical details to complete manually.',
         ],
         'filters' => [

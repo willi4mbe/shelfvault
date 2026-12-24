@@ -38,6 +38,7 @@ class AdminSettingsController extends Controller
             'contentTypes' => $this->contentTypes($librarySettings),
             'loansEnabled' => $librarySettings->loansEnabled(),
             'libraryVisibility' => $librarySettings->visibility(),
+            'guestPrivateDetails' => $librarySettings->guestsSeePrivateDetails(),
             'accentColor' => $librarySettings->accentColor(),
             'accentColorOptions' => $this->accentColorOptions($librarySettings),
             'locationsEnabled' => $librarySettings->locationsEnabled(),
@@ -63,6 +64,7 @@ class AdminSettingsController extends Controller
             'enabled_types.*' => ['required', Rule::in($librarySettings->allTypeValues())],
             'loans_enabled' => ['nullable', 'boolean'],
             'library_visibility' => ['required', Rule::in(['public', 'private'])],
+            'guest_private_details' => ['nullable', 'boolean'],
             'accent_color' => ['required', Rule::in(array_keys($librarySettings->accentColorOptions()))],
             'locations_enabled' => ['nullable', 'boolean'],
             'locations' => ['nullable', 'string', 'max:2000'],
@@ -72,6 +74,7 @@ class AdminSettingsController extends Controller
             'enabled_types' => __('admin.settings.library.types_title'),
             'loans_enabled' => __('admin.settings.features.loans_title'),
             'library_visibility' => __('admin.settings.visibility.label'),
+            'guest_private_details' => __('admin.settings.visibility.private_details_title'),
             'accent_color' => __('admin.settings.appearance.accent_label'),
             'locations_enabled' => __('admin.settings.locations.enabled_title'),
             'locations' => __('admin.settings.locations.list_label'),
@@ -82,6 +85,7 @@ class AdminSettingsController extends Controller
         $librarySettings->setEnabledTypes(array_values(array_unique($validated['enabled_types'])));
         $librarySettings->setLoansEnabled($request->boolean('loans_enabled'));
         $librarySettings->setVisibility($validated['library_visibility']);
+        $librarySettings->setGuestsSeePrivateDetails($request->boolean('guest_private_details'));
         $librarySettings->setAccentColor($validated['accent_color']);
         $librarySettings->setLocationsEnabled($request->boolean('locations_enabled'));
         $librarySettings->setLocations(preg_split('/\R/u', (string) ($validated['locations'] ?? '')) ?: []);
@@ -333,6 +337,13 @@ class AdminSettingsController extends Controller
                     ['key' => 'token', 'secret' => true, 'config' => 'services.bgg.token'],
                 ],
             ],
+            'upcitemdb' => [
+                'icon' => 'collection',
+                'tone' => 'rose',
+                'variables' => [],
+                'testable' => false,
+                'fields' => [],
+            ],
         ];
     }
 
@@ -368,6 +379,10 @@ class AdminSettingsController extends Controller
     {
         if (! $this->serviceEnabled($service, $settings)) {
             return 'missing';
+        }
+
+        if ($service === 'upcitemdb') {
+            return 'configured';
         }
 
         if ($service === 'tmdb') {
@@ -617,10 +632,6 @@ class AdminSettingsController extends Controller
     {
         if (! $installationState->installed()) {
             return redirect()->to('/install.php');
-        }
-
-        if (! Auth::check()) {
-            return redirect()->route('login');
         }
 
         return null;

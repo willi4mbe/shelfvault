@@ -23,7 +23,7 @@ class AdminCollectionTest extends TestCase
     {
         parent::setUp();
 
-        $this->defaultLockPath = storage_path('app/shelfvault/installed.lock');
+        $this->defaultLockPath = storage_path('framework/testing/default-installed.lock');
         $this->databasePath = storage_path('framework/testing/shelfvault-collection.sqlite');
         $this->lockPath = storage_path('framework/testing/shelfvault-collection.lock');
 
@@ -1286,5 +1286,25 @@ class AdminCollectionTest extends TestCase
             ->assertDontSee('Wishlist')
             ->assertDontSee('wanted')
             ->assertDontSee('EDIT ITEM');
+    }
+
+    public function test_collection_list_is_paginated_and_keeps_filters(): void
+    {
+        foreach (range(1, 51) as $number) {
+            Item::factory()->film()->create(['title' => sprintf('Paged %02d', $number), 'sort_title' => null]);
+        }
+
+        $this->actingAs(User::query()->first());
+
+        $this->get(route('admin.collection.index', ['q' => 'Paged']))
+            ->assertOk()
+            ->assertSee('Paged 50')
+            ->assertDontSee('Paged 51')
+            ->assertSee('q=Paged&amp;page=2', false);
+
+        $this->get(route('admin.collection.index', ['q' => 'Paged', 'page' => 2]))
+            ->assertOk()
+            ->assertSee('Paged 51')
+            ->assertDontSee('Paged 50');
     }
 }
