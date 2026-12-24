@@ -1,4 +1,4 @@
-# ShelfVault beta.6 - Guide d'installation PHP/MySQL
+# ShelfVault beta.7 - Guide d'installation PHP/MySQL
 
 Ce guide concerne le paquet beta pour un hébergement PHP classique, notamment o2switch/cPanel.
 
@@ -30,7 +30,7 @@ Ce fallback est utile sur les hébergements partagés contraints, mais le docume
 ## Nouvelle installation
 
 1. Créer une base MySQL/MariaDB vide et un utilisateur dans cPanel.
-2. Uploader `ShelfVault-0.1.0-beta.6.zip` ou `ShelfVault-beta.zip`.
+2. Uploader `ShelfVault-0.1.0-beta.7.zip` ou `ShelfVault-beta.zip`.
 3. Extraire l'archive.
 4. Ouvrir `https://votre-domaine/install.php`.
 5. Choisir français ou anglais.
@@ -81,11 +81,11 @@ Les ajouts manuels fonctionnent même sans fournisseur configuré.
 
 ```json
 {
-  "version": "0.1.0-beta.6",
-  "tag_name": "v0.1.0-beta.6",
-  "name": "ShelfVault 0.1.0-beta.6",
-  "html_url": "https://example.com/releases/0.1.0-beta.6",
-  "zip_url": "https://example.com/ShelfVault-0.1.0-beta.6.zip",
+  "version": "0.1.0-beta.7",
+  "tag_name": "v0.1.0-beta.7",
+  "name": "ShelfVault 0.1.0-beta.7",
+  "html_url": "https://example.com/releases/0.1.0-beta.7",
+  "zip_url": "https://example.com/ShelfVault-0.1.0-beta.7.zip",
   "sha256": "SHA256_DU_ZIP",
   "notes": "Notes de version",
   "minimum_php": "8.3.0",
@@ -122,7 +122,7 @@ Les sauvegardes créées par la beta.6 ou une version antérieure ne contiennent
 ## Construire un paquet beta
 
 ```bash
-SHELFVAULT_UPDATE_ZIP_URL=https://votre-url/ShelfVault-0.1.0-beta.6.zip php scripts/build-beta-package.php
+SHELFVAULT_UPDATE_ZIP_URL=https://votre-url/ShelfVault-0.1.0-beta.7.zip php scripts/build-beta-package.php
 ```
 
 Le script écrit le ZIP et les manifests dans `dist/`.
