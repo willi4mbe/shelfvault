@@ -26,7 +26,7 @@ class AdminMetadataLookupTest extends TestCase
     {
         parent::setUp();
 
-        $this->defaultLockPath = storage_path('app/shelfvault/installed.lock');
+        $this->defaultLockPath = storage_path('framework/testing/default-installed.lock');
         $this->databasePath = storage_path('framework/testing/shelfvault-metadata.sqlite');
         $this->lockPath = storage_path('framework/testing/shelfvault-metadata.lock');
 

@@ -33,6 +33,7 @@ final readonly class ReleaseInfo
         $name = self::cleanString($payload['name'] ?? null, 140);
         $body = self::cleanString($payload['body'] ?? null, 12000);
         $publishedAt = self::cleanString($payload['published_at'] ?? null, 60);
+        [$zipUrl, $sha256] = self::githubArchive($payload['assets'] ?? null, $version);
 
         return new self(
             tagName: $tagName,
@@ -41,7 +42,32 @@ final readonly class ReleaseInfo
             htmlUrl: $htmlUrl,
             body: $body,
             publishedAt: $publishedAt !== '' ? $publishedAt : null,
+            zipUrl: $zipUrl,
+            sha256: $sha256,
         );
+    }
+
+    /**
+     * Find the packaged ZIP and the SHA-256 digest GitHub publishes for it.
+     *
+     * @return array{0: string, 1: string}
+     */
+    private static function githubArchive(mixed $assets, string $version): array
+    {
+        foreach (is_array($assets) ? $assets : [] as $asset) {
+            if (! is_array($asset) || ($asset['name'] ?? null) !== 'ShelfVault-'.$version.'.zip') {
+                continue;
+            }
+
+            $url = self::cleanString($asset['browser_download_url'] ?? null, 600);
+            $digest = strtolower(self::cleanString($asset['digest'] ?? null, 128));
+
+            if (self::isSafeGithubUrl($url) && preg_match('/^sha256:([a-f0-9]{64})$/', $digest, $matches) === 1) {
+                return [$url, $matches[1]];
+            }
+        }
+
+        return ['', ''];
     }
 
     /**

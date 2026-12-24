@@ -151,6 +151,21 @@
                             @error('library_visibility')
                                 <span class="mt-2 block text-xs font-medium text-rose-700">{{ $message }}</span>
                             @enderror
+
+                            <label class="mt-3 flex items-start justify-between gap-4 border-t border-zinc-200 pt-3">
+                                <span class="min-w-0">
+                                    <span class="block text-sm font-semibold text-zinc-900">{{ __('admin.settings.visibility.private_details_title') }}</span>
+                                    <span class="mt-1 block text-xs leading-5 text-zinc-500">{{ __('admin.settings.visibility.private_details_help') }}</span>
+                                </span>
+                                <input type="hidden" name="guest_private_details" value="0">
+                                <input
+                                    type="checkbox"
+                                    name="guest_private_details"
+                                    value="1"
+                                    @checked((bool) old('guest_private_details', $guestPrivateDetails))
+                                    class="mt-1 h-4 w-4 rounded border-zinc-300 text-zinc-950 focus:ring-zinc-500"
+                                >
+                            </label>
                         </div>
 
                         <div class="mt-4 rounded-xl border border-zinc-200 bg-white/85 px-3 py-3">

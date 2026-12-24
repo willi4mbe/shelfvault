@@ -4,6 +4,7 @@
 
 @section('content')
     @php
+        $showPrivateDetails = $showPrivateDetails ?? false;
         $coverUrl = $item->coverUrl();
         $typeLabel = __('library.navigation.'.$item->type->value);
         $formatKey = $item->physical_format === '4k_uhd' ? 'four_k_uhd' : $item->physical_format;
@@ -12,7 +13,7 @@
             ? __($formatTranslationKey)
             : $item->physical_format;
         $conditionLabel = $item->condition?->value ? __('library.conditions.'.$item->condition->value) : null;
-        $locationValue = ($locationsEnabled ?? true) ? $item->location : null;
+        $locationValue = $showPrivateDetails && ($locationsEnabled ?? true) ? $item->location : null;
         $favoriteLabel = $item->is_favorite ? __('library.values.yes') : __('library.values.no');
         $castMembers = is_array($item->cast_members)
             ? array_values(array_filter($item->cast_members, fn ($member) => is_string($member) && trim($member) !== ''))
@@ -121,7 +122,7 @@
 
                 @if ($activeLoan)
                     <div class="library-loan-note mt-8">
-                        <p class="text-sm font-semibold text-white">{{ __('library.detail.loaned_to', ['name' => $activeLoan->borrower_name]) }}</p>
+                        <p class="text-sm font-semibold text-white">{{ $showPrivateDetails ? __('library.detail.loaned_to', ['name' => $activeLoan->borrower_name]) : __('library.badges.loaned') }}</p>
                         <p class="mt-1 text-xs text-white/52">
                             {{ __('library.detail.loaned_since', ['date' => $activeLoan->loaned_at?->format('d/m/Y')]) }}
                             @if ($activeLoan->expected_return_at)
@@ -200,7 +201,7 @@
             </section>
         @endif
 
-        @if ($item->personal_notes)
+        @if ($showPrivateDetails && $item->personal_notes)
             <section class="library-section">
                 <div class="library-section-heading">
                     <div>

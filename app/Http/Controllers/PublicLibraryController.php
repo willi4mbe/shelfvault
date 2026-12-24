@@ -9,6 +9,7 @@ use App\Services\Library\LibrarySettings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
@@ -42,6 +43,7 @@ class PublicLibraryController extends Controller
             'dashboardStats' => $this->dashboardStats($librarySettings, $baseQuery, $enabledTypes, $loansEnabled),
             'recentItems' => $this->recentItems($librarySettings),
             'activeLoanItems' => $loansEnabled ? $this->dashboardActiveLoans($librarySettings) : collect(),
+            'showPrivateDetails' => $this->showPrivateDetails($librarySettings),
             'loansEnabled' => $loansEnabled,
         ]);
     }
@@ -205,6 +207,7 @@ class PublicLibraryController extends Controller
             'activeLoan' => $librarySettings->loansEnabled() ? $item->itemLoans->first() : null,
             'loansEnabled' => $librarySettings->loansEnabled(),
             'locationsEnabled' => $librarySettings->locationsEnabled(),
+            'showPrivateDetails' => $this->showPrivateDetails($librarySettings),
         ]);
     }
 
@@ -220,7 +223,16 @@ class PublicLibraryController extends Controller
             'accentTheme' => $librarySettings->accentTheme(),
             'enabledTypes' => $this->enabledTypes($librarySettings),
             'activeLoans' => $this->activeLoans($librarySettings)->paginate(24),
+            'showPrivateDetails' => $this->showPrivateDetails($librarySettings),
         ]);
+    }
+
+    /**
+     * Borrower names, personal notes, and locations stay hidden from guests unless the admin opts in.
+     */
+    private function showPrivateDetails(LibrarySettings $librarySettings): bool
+    {
+        return Auth::check() || $librarySettings->guestsSeePrivateDetails();
     }
 
     /**

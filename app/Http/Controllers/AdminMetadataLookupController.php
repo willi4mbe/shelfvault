@@ -12,7 +12,6 @@ use App\Services\Metadata\TmdbMovieSearchService;
 use App\Services\Library\LibrarySettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 
 class AdminMetadataLookupController extends Controller
@@ -124,15 +123,6 @@ class AdminMetadataLookupController extends Controller
                 'data' => [],
                 'source' => null,
             ], 404);
-        }
-
-        if (! Auth::check()) {
-            return response()->json([
-                'status' => 'unauthenticated',
-                'message' => __('admin.auth.failed'),
-                'data' => [],
-                'source' => null,
-            ], 401);
         }
 
         return null;

@@ -282,9 +282,9 @@ final class UpdateService
 
     private function runPostUpdateCommands(ReleaseInfo $release): void
     {
-        $this->writeInstalledVersion($release->version);
-
         if ((bool) config('shelfvault.updates.skip_artisan', false)) {
+            $this->writeInstalledVersion($release->version);
+
             return;
         }
 
@@ -296,6 +296,9 @@ final class UpdateService
 
         $this->callArtisan($kernel, 'optimize:clear', ['--no-interaction' => true]);
         $this->callArtisan($kernel, 'storage:link', ['--no-interaction' => true], true);
+
+        // Recorded last so a failed migration does not leave the old files reporting the new version.
+        $this->writeInstalledVersion($release->version);
     }
 
     private function writeInstalledVersion(string $version): void
@@ -366,6 +369,7 @@ final class UpdateService
             File::deleteDirectory($directory);
         }
 
+        // Hidden files (.user.ini, .htpasswd...) may belong to the host or the user: never delete them.
         foreach (File::files($root) as $file) {
             $childRelative = ltrim($relative.'/'.$file->getFilename(), '/');
 
@@ -389,7 +393,7 @@ final class UpdateService
             $this->copyReplaceableContents($directory, $targetRoot.'/'.basename($directory), $childRelative, $preserve);
         }
 
-        foreach (File::files($sourceRoot) as $file) {
+        foreach (File::files($sourceRoot, true) as $file) {
             $childRelative = ltrim($relative.'/'.$file->getFilename(), '/');
 
             if ($preserve && $this->isPreservedPath($childRelative)) {
@@ -397,8 +401,33 @@ final class UpdateService
             }
 
             File::ensureDirectoryExists(dirname($targetRoot.'/'.$file->getFilename()));
-            File::copy($file->getPathname(), $targetRoot.'/'.$file->getFilename());
+            $target = $targetRoot.'/'.$file->getFilename();
+
+            if ($file->getFilename() === '.htaccess' && is_file($target)) {
+                File::put($target, $this->mergeHtaccess((string) File::get($file->getPathname()), (string) File::get($target)));
+
+                continue;
+            }
+
+            File::copy($file->getPathname(), $target);
         }
+    }
+
+    /**
+     * cPanel stores the selected PHP version in a generated .htaccess block. Dropping it
+     * could switch the site to an older PHP version, so carry it over to the new file.
+     */
+    private function mergeHtaccess(string $new, string $current): string
+    {
+        preg_match_all('/^# php -- BEGIN cPanel-generated handler.*?^# php -- END cPanel-generated handler[^\r\n]*/ms', $current, $matches);
+
+        foreach ($matches[0] as $block) {
+            if (! str_contains($new, $block)) {
+                $new = rtrim($new)."\n\n".$block."\n";
+            }
+        }
+
+        return $new;
     }
 
     private function isPreservedPath(string $relative): bool

@@ -25,16 +25,17 @@ It is built for people who want a clean catalogue of their own collection, with 
 
 ## Screenshots
 
-Screenshots are not committed yet. The intended location is [`docs/screenshots/`](docs/screenshots/), with stable filenames that can be referenced from this README once real captures are available.
+The demo library uses fictional titles and generated covers.
 
-Recommended first captures:
+![Public home page](docs/screenshots/public-home.png)
 
-- Public home page
-- Collection grid
-- Item detail page
-- Admin item form with metadata search
-- Settings/update screen
-- Web installer
+| Collection | Item details |
+| --- | --- |
+| ![Collection grid](docs/screenshots/collection-grid.png) | ![Item detail page](docs/screenshots/item-detail.png) |
+
+| Add an item | Settings |
+| --- | --- |
+| ![Admin item form](docs/screenshots/admin-item-form-metadata.png) | ![Settings](docs/screenshots/settings-updates.png) |
 
 ## Quick Install
 
@@ -62,7 +63,7 @@ External metadata providers are optional during installation. Configure them lat
 | TMDb | Movies and TV shows | API key or bearer token |
 | IGDB | Video games | Twitch client ID and access token |
 | BoardGameGeek | Board games | Public XML API; optional local token setting |
-| Barcode lookup | Barcode-assisted entries | Provider-based; not enabled by default |
+| UPCitemdb | Barcode lookup | Free, no key; off by default because barcodes are sent to upcitemdb.com |
 
 If a provider is not configured, ShelfVault still works with manual entries.
 
@@ -72,7 +73,9 @@ Beta updates can be installed from `Admin > Settings > Updates` when `SHELFVAULT
 
 Before replacing files, ShelfVault creates a private backup under `storage/app/shelfvault/backups`, verifies the update ZIP with SHA-256, preserves `.env` and `storage/`, runs migrations, clears caches, and attempts rollback if file replacement fails.
 
-Backup restore is still manual in beta. Keep your own hosting/database backups before testing updates.
+Borrower names, personal notes, and locations are hidden from visitors unless you choose to share them in the settings.
+
+Backup restore is still manual in beta: see the install guide. Keep your own hosting/database backups before testing updates.
 
 ## Local Development
 
@@ -124,8 +127,7 @@ The Docker web entrypoint is `http://localhost:8080`.
 Short-term beta focus:
 
 - polish the shared-hosting install and update path;
-- add real screenshots and a small demo dataset;
-- document backup restore clearly;
+- add a small demo dataset;
 - stabilize release packaging and GitHub release notes;
 - decide the final open-source license before a stable release.
 

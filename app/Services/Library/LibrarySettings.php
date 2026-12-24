@@ -21,6 +21,8 @@ class LibrarySettings
 
     public const VISIBILITY_KEY = 'visibility';
 
+    public const GUEST_PRIVATE_DETAILS_KEY = 'guest_private_details';
+
     public const VISIBILITY_PUBLIC = 'public';
 
     public const VISIBILITY_PRIVATE = 'private';
@@ -147,6 +149,19 @@ class LibrarySettings
     public function isPrivate(): bool
     {
         return $this->visibility() === self::VISIBILITY_PRIVATE;
+    }
+
+    /**
+     * Whether visitors who are not signed in may see borrower names, personal notes, and locations.
+     */
+    public function guestsSeePrivateDetails(): bool
+    {
+        return $this->booleanValue($this->settings->get(self::SERVICE, self::GUEST_PRIVATE_DETAILS_KEY, '0'), false);
+    }
+
+    public function setGuestsSeePrivateDetails(bool $visible): void
+    {
+        $this->settings->set(self::SERVICE, self::GUEST_PRIVATE_DETAILS_KEY, $visible ? '1' : '0', false);
     }
 
     /**

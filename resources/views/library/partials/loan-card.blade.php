@@ -28,8 +28,12 @@
                 @endif
                 <div class="library-loan-overlay">
                     <span>
-                        <span>{{ __('library.detail.loaned_to_short') }}</span>
-                        <strong>{{ $loan->borrower_name }}</strong>
+                        @if ($showPrivateDetails ?? false)
+                            <span>{{ __('library.detail.loaned_to_short') }}</span>
+                            <strong>{{ $loan->borrower_name }}</strong>
+                        @else
+                            <strong>{{ __('library.badges.loaned') }}</strong>
+                        @endif
                     </span>
                     @if ($secondaryDate)
                         <span>

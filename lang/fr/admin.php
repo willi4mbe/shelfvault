@@ -33,6 +33,7 @@ return [
         'password_label' => 'Mot de passe',
         'submit' => 'Se connecter',
         'failed' => 'Ces identifiants ne correspondent à aucun compte.',
+        'throttled' => 'Trop de tentatives de connexion. Réessayez dans :seconds secondes.',
         'sidebar_title' => 'Connexion privée',
         'sidebar_note' => 'Utilisez Accueil pour revenir au site public.',
     ],
@@ -220,6 +221,8 @@ return [
         'visibility' => [
             'label' => 'Visibilité de la bibliothèque',
             'help' => 'Choisissez qui peut consulter la bibliothèque en lecture seule. L’admin reste toujours protégé.',
+            'private_details_title' => 'Montrer les détails privés aux visiteurs',
+            'private_details_help' => 'Noms des emprunteurs, notes personnelles et emplacements. Désactivé par défaut : seul l’admin connecté les voit.',
             'options' => [
                 'public' => [
                     'label' => 'Publique',
@@ -301,6 +304,10 @@ return [
             'bgg' => [
                 'title' => 'BoardGameGeek',
                 'description' => 'Utilisé pour importer noms, jaquettes, descriptions, joueurs, durées, âges, catégories, mécaniques, auteurs et éditeurs des jeux de société.',
+            ],
+            'upcitemdb' => [
+                'title' => 'Recherche par code-barres (UPCitemdb)',
+                'description' => 'Optionnel et gratuit, sans clé. Les codes-barres scannés sont envoyés à upcitemdb.com pour trouver un titre. L’offre gratuite a une limite quotidienne.',
             ],
             'omdb' => [
                 'title' => 'IMDb / OMDb',
@@ -453,6 +460,7 @@ return [
             'translation_not_configured' => 'Aucun fournisseur de traduction n’est configuré, la description IGDB originale a donc été conservée.',
             'translation_failed' => 'La description IGDB n’a pas pu être traduite, la description originale a donc été conservée.',
             'barcode_source_unavailable' => 'Aucune source de métadonnées par code-barres n’est configurée.',
+            'barcode_service_error' => 'Le service de codes-barres est indisponible ou sa limite quotidienne est atteinte. Réessayez plus tard ou cherchez par titre.',
             'physical_fields_manual' => 'Champs physiques à compléter manuellement.',
         ],
         'filters' => [

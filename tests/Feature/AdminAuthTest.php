@@ -19,7 +19,7 @@ class AdminAuthTest extends TestCase
     {
         parent::setUp();
 
-        $this->defaultLockPath = storage_path('app/shelfvault/installed.lock');
+        $this->defaultLockPath = storage_path('framework/testing/default-installed.lock');
         $this->databasePath = storage_path('framework/testing/shelfvault-admin.sqlite');
         $this->lockPath = storage_path('framework/testing/shelfvault-admin.lock');
 
@@ -74,6 +74,8 @@ class AdminAuthTest extends TestCase
 
     public function test_login_page_is_accessible_after_installation(): void
     {
+        app()->setLocale('fr');
+
         $this->get('/admin/login')
             ->assertOk()
             ->assertSee('Connexion admin ShelfVault')
@@ -200,5 +202,50 @@ class AdminAuthTest extends TestCase
             ->assertDontSee('Gérez votre bibliothèque physique depuis un espace privé.')
             ->assertDontSee('Espace privé de pilotage de la collection.')
             ->assertSee('Se déconnecter');
+    }
+
+    public function test_repeated_failures_are_throttled_even_with_the_right_password(): void
+    {
+        foreach (range(1, 5) as $attempt) {
+            $this->post('/admin/login', ['identifier' => 'admin', 'password' => 'wrong-'.$attempt])
+                ->assertSessionHasErrors(['identifier' => __('admin.auth.failed')]);
+        }
+
+        $this->post('/admin/login', ['identifier' => 'ADMIN', 'password' => 'correct-horse-battery'])
+            ->assertSessionHasErrors('identifier');
+        $this->assertStringContainsString('Too many', session('errors')->first('identifier'));
+        $this->assertGuest();
+
+        $this->travel(61)->seconds();
+
+        $this->post('/admin/login', ['identifier' => 'admin', 'password' => 'correct-horse-battery'])
+            ->assertRedirect(route('admin'));
+        $this->assertAuthenticated();
+    }
+
+    public function test_rotating_identifiers_is_throttled_per_ip(): void
+    {
+        foreach (range(1, 20) as $attempt) {
+            $this->post('/admin/login', ['identifier' => 'user-'.$attempt, 'password' => 'wrong']);
+        }
+
+        $this->post('/admin/login', ['identifier' => 'admin', 'password' => 'correct-horse-battery'])
+            ->assertSessionHasErrors('identifier');
+        $this->assertGuest();
+    }
+
+    public function test_every_admin_route_requires_authentication(): void
+    {
+        $public = ['login', 'admin.login', 'admin.logout', 'admin.placeholder'];
+
+        $routes = collect(app('router')->getRoutes()->getRoutes())
+            ->filter(fn ($route): bool => str_starts_with($route->uri(), 'admin'))
+            ->reject(fn ($route): bool => in_array($route->getName(), $public, true));
+
+        $this->assertGreaterThan(20, $routes->count());
+
+        foreach ($routes as $route) {
+            $this->assertContains('auth', $route->gatherMiddleware(), $route->uri().' is not protected.');
+        }
     }
 }

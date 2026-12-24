@@ -10,7 +10,7 @@
         <span class="min-w-0">
             <span class="block truncate text-sm font-semibold text-white">{{ $loan->item->title }}</span>
             <span class="mt-1 block truncate text-xs text-white/48">
-                {{ __('library.detail.loaned_to', ['name' => $loan->borrower_name]) }}
+                {{ ($showPrivateDetails ?? false) ? __('library.detail.loaned_to', ['name' => $loan->borrower_name]) : __('library.badges.loaned') }}
             </span>
         </span>
     </a>

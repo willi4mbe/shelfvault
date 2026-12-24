@@ -6,6 +6,7 @@
     "keywords": ["shelfvault", "laravel", "self-hosted", "media-library", "movies", "tv-shows", "video-games", "board-games"],
     "require": {
         "php": "^8.3",
+        "ext-zip": "*",
         "laravel/framework": "^13.7",
         "laravel/tinker": "^3.0",
         "livewire/livewire": "^4.3"

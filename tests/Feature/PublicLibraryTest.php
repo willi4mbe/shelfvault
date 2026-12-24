@@ -22,7 +22,7 @@ class PublicLibraryTest extends TestCase
     {
         parent::setUp();
 
-        $this->defaultLockPath = storage_path('app/shelfvault/installed.lock');
+        $this->defaultLockPath = storage_path('framework/testing/default-installed.lock');
         $this->databasePath = storage_path('framework/testing/shelfvault-public.sqlite');
         $this->lockPath = storage_path('framework/testing/shelfvault-public.lock');
 
@@ -273,6 +273,7 @@ class PublicLibraryTest extends TestCase
 
         $item = Item::factory()->film()->loaned()->create(['title' => 'Blade Runner']);
         ItemLoan::factory()->active()->for($item)->create(['borrower_name' => 'Alex']);
+        $settings->setGuestsSeePrivateDetails(true);
 
         $this->get(route('library.home'))
             ->assertOk()
@@ -320,6 +321,7 @@ class PublicLibraryTest extends TestCase
     {
         app()->setLocale('fr');
         app(LibrarySettings::class)->setEnabledTypes(['film']);
+        app(LibrarySettings::class)->setGuestsSeePrivateDetails(true);
 
         $item = Item::factory()->film()->loaned()->create([
             'title' => 'Furiosa — Une saga Mad Max',
@@ -593,5 +595,52 @@ class PublicLibraryTest extends TestCase
             ->assertSee('Très bon')
             ->assertDontSee('Possédé')
             ->assertDontSee('Very Good');
+    }
+
+    public function test_private_details_are_hidden_from_guests_by_default(): void
+    {
+        $item = $this->itemWithPrivateDetails();
+
+        foreach ([route('library.home'), route('library.loans'), route('library.items.show', $item)] as $url) {
+            $this->get($url)
+                ->assertOk()
+                ->assertSee('Shared Film')
+                ->assertSee(__('library.badges.loaned'))
+                ->assertDontSee('Secret Borrower')
+                ->assertDontSee('Secret note')
+                ->assertDontSee('Secret shelf');
+        }
+    }
+
+    public function test_private_details_are_visible_to_the_signed_in_admin(): void
+    {
+        $item = $this->itemWithPrivateDetails();
+        $admin = User::query()->create([
+            'name' => 'Admin',
+            'login' => 'admin',
+            'email' => 'admin@example.test',
+            'password' => 'correct-horse-battery',
+            'preferred_locale' => 'en',
+        ]);
+
+        $this->actingAs($admin)->get(route('library.items.show', $item))
+            ->assertOk()
+            ->assertSee('Secret Borrower')
+            ->assertSee('Secret note')
+            ->assertSee('Secret shelf');
+
+        $this->actingAs($admin)->get(route('library.loans'))->assertSee('Secret Borrower');
+    }
+
+    private function itemWithPrivateDetails(): Item
+    {
+        $item = Item::factory()->film()->loaned()->create([
+            'title' => 'Shared Film',
+            'personal_notes' => 'Secret note',
+            'location' => 'Secret shelf',
+        ]);
+        ItemLoan::factory()->active()->for($item)->create(['borrower_name' => 'Secret Borrower']);
+
+        return $item;
     }
 }

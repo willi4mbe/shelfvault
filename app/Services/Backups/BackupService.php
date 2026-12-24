@@ -9,6 +9,9 @@ use ZipArchive;
 
 class BackupService
 {
+    /** Temporary data that must not survive a restore. */
+    private const STRUCTURE_ONLY_TABLES = ['cache', 'cache_locks', 'sessions'];
+
     /**
      * @return array{path: string, filename: string, size: int}
      */
@@ -76,27 +79,51 @@ class BackupService
     {
         $connection = DB::connection();
         $schema = $connection->getSchemaBuilder();
+        $grammar = $connection->getQueryGrammar();
+        $isMysql = in_array($connection->getDriverName(), ['mysql', 'mariadb'], true);
         $lines = [
             '-- ShelfVault portable SQL backup',
             '-- Generated at '.now()->toIso8601String(),
             '',
         ];
 
-        foreach ($schema->getTableListing() as $table) {
-            $rows = $connection->table($table)->get();
+        if ($isMysql) {
+            $lines[] = 'SET NAMES utf8mb4;';
+            $lines[] = 'SET FOREIGN_KEY_CHECKS=0;';
+            $lines[] = '';
+        }
 
-            foreach ($rows as $row) {
+        // Only this database: a shared MySQL user can often see other schemas too.
+        foreach ($schema->getTableListing($schema->getCurrentSchemaName(), false) as $table) {
+            $wrappedTable = $grammar->wrapTable($table);
+
+            if ($isMysql) {
+                $definition = array_values((array) $connection->selectOne('SHOW CREATE TABLE '.$wrappedTable));
+                $lines[] = 'DROP TABLE IF EXISTS '.$wrappedTable.';';
+                $lines[] = $definition[1].';';
+            }
+
+            if (in_array($table, self::STRUCTURE_ONLY_TABLES, true)) {
+                continue;
+            }
+
+            foreach ($connection->table($table)->get() as $row) {
                 $values = (array) $row;
 
                 if ($values === []) {
                     continue;
                 }
 
-                $columns = implode(', ', array_map(fn (string $column): string => $connection->getQueryGrammar()->wrap($column), array_keys($values)));
+                $columns = implode(', ', array_map(fn (string $column): string => $grammar->wrap($column), array_keys($values)));
                 $quoted = implode(', ', array_map(fn (mixed $value): string => $this->quoteSqlValue($value), array_values($values)));
 
-                $lines[] = 'INSERT INTO '.$connection->getQueryGrammar()->wrapTable($table).' ('.$columns.') VALUES ('.$quoted.');';
+                $lines[] = 'INSERT INTO '.$wrappedTable.' ('.$columns.') VALUES ('.$quoted.');';
             }
+        }
+
+        if ($isMysql) {
+            $lines[] = '';
+            $lines[] = 'SET FOREIGN_KEY_CHECKS=1;';
         }
 
         $lines[] = '';

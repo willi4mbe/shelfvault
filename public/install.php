@@ -373,7 +373,7 @@ function installer_requirement_checks(string $root, array $messages): array
 {
     $phpConstraint = installer_php_constraint($root);
     $phpMinimum = installer_php_minimum($phpConstraint);
-    $extensions = ['ctype', 'curl', 'dom', 'fileinfo', 'filter', 'hash', 'mbstring', 'openssl', 'pdo', 'pdo_mysql', 'session', 'tokenizer', 'xml'];
+    $extensions = ['ctype', 'curl', 'dom', 'fileinfo', 'filter', 'hash', 'mbstring', 'openssl', 'pdo', 'pdo_mysql', 'session', 'tokenizer', 'xml', 'zip'];
     $system = [[
         'name' => 'PHP',
         'required' => $phpConstraint,

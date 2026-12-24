@@ -188,6 +188,27 @@ class UpdateServiceTest extends TestCase
         );
     }
 
+    public function test_update_replaces_htaccess_but_keeps_host_settings(): void
+    {
+        $handler = "# php -- BEGIN cPanel-generated handler, do not edit\nAddHandler application/x-httpd-ea-php83 .php\n# php -- END cPanel-generated handler, do not edit";
+        File::put($this->appRoot.'/.htaccess', "# old rules\n\n".$handler."\n");
+        File::put($this->appRoot.'/.user.ini', 'memory_limit=256M');
+
+        $zip = $this->buildPackageZip(['.htaccess' => "# new rules\n", 'public/.htaccess' => "# new public rules\n"]);
+
+        Http::fake([
+            'https://updates.example.test/manifest.json' => Http::response($this->manifest('1.1.0', hash('sha256', $zip)), 200),
+            'https://updates.example.test/ShelfVault-1.1.0.zip' => Http::response($zip, 200),
+        ]);
+
+        $service = app(UpdateService::class);
+        $service->install($service->check()->toArray());
+
+        $this->assertSame("# new rules\n\n".$handler."\n", File::get($this->appRoot.'/.htaccess'));
+        $this->assertSame("# new public rules\n", File::get($this->appRoot.'/public/.htaccess'));
+        $this->assertSame('memory_limit=256M', File::get($this->appRoot.'/.user.ini'));
+    }
+
     private function writeInstalledAppRoot(): void
     {
         foreach ([
