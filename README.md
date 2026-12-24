@@ -39,12 +39,12 @@ The demo library uses fictional titles and generated covers.
 
 ## Quick Install
 
-ShelfVault beta.6 targets PHP 8.3+ and MySQL/MariaDB.
+ShelfVault beta.7 targets PHP 8.3+ and MySQL/MariaDB.
 
 For shared hosting or o2switch/cPanel, use the packaged ZIP and the web installer:
 
 1. Create an empty MySQL or MariaDB database.
-2. Upload and extract `ShelfVault-0.1.0-beta.6.zip`.
+2. Upload and extract `ShelfVault-0.1.0-beta.7.zip`.
 3. Prefer pointing the domain document root to `public/`.
 4. Open `https://your-domain/install.php`.
 5. Follow the installer, create the admin account, then sign in at `/admin/login`.

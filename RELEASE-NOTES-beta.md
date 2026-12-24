@@ -2,6 +2,32 @@
 
 These notes are written for GitHub Releases and package pages. They keep the focus on what a tester needs to know instead of listing every commit.
 
+## 0.1.0-beta.7 - Privacy, sign-in and update safety
+
+### What's New
+
+- Guests no longer see borrowers, personal notes or locations by default. A setting lets the admin share them.
+- Failed admin sign-ins are now rate limited, and every admin route is protected by the auth middleware.
+- MySQL backups now include the table structure, and the restore steps are documented.
+- Updates replace `.htaccess` files while keeping the cPanel PHP version block, and beta installs can see newer betas.
+- Added optional barcode lookup and camera scanning through UPCitemdb, off by default.
+- The admin collection list is paginated.
+- Updated Laravel and other dependencies to fix known vulnerabilities.
+
+### Install / Update
+
+- Fresh install: upload the beta.7 ZIP, point the domain to `public/` when possible, then open `/install.php`.
+- Before updating from beta.6, export the database with phpMyAdmin: backups made by beta.6 contain data only.
+- The PHP `zip` extension is now required.
+- Manual update: extract the ZIP over the existing files, set `SHELFVAULT_VERSION=0.1.0-beta.7` in `.env`, delete the `.php` files in `bootstrap/cache` and `storage/framework/views` (old compiled pages could otherwise keep showing private details to guests), then check that the site still uses PHP 8.3+.
+- There are no database changes since beta.6.
+
+### Known Limitations
+
+- Database restore is still manual.
+- Custom `.htaccess` rules must be added again after an update.
+- Camera scanning needs HTTPS.
+
 ## 0.1.0-beta.6 - Shared-hosting polish
 
 ### What's New
