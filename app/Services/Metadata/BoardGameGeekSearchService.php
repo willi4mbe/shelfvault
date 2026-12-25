@@ -30,6 +30,10 @@ class BoardGameGeekSearchService
 
     public function configured(): bool
     {
+        if (! $this->settings()->isEnabled('bgg')) {
+            return false;
+        }
+
         return $this->token() !== '';
     }
 
@@ -630,23 +634,11 @@ class BoardGameGeekSearchService
     private function importCover(string $coverUrl, int $bggId, string $title): array
     {
         try {
-            $response = Http::accept('image/*')
-                ->timeout((int) config('barcode.cover_timeout', 8))
-                ->get($coverUrl);
+            $path = app(CoverStore::class)->import($coverUrl, 'bgg', $title !== '' ? $title : (string) $bggId);
 
-            if (! $response->successful()) {
+            if ($path === null) {
                 return ['warning' => __('admin.collection.metadata.bgg_cover_import_failed')];
             }
-
-            $extension = $this->extensionForContentType((string) $response->header('Content-Type', ''), $coverUrl);
-            $path = sprintf(
-                'covers/bgg-%s-%s.%s',
-                Str::slug($title !== '' ? $title : (string) $bggId),
-                Str::lower(Str::random(8)),
-                $extension,
-            );
-
-            Storage::disk('public')->put($path, $response->body());
 
             return [
                 'cover_path' => $path,
@@ -655,26 +647,6 @@ class BoardGameGeekSearchService
         } catch (Throwable) {
             return ['warning' => __('admin.collection.metadata.bgg_cover_import_failed')];
         }
-    }
-
-    private function extensionForContentType(string $contentType, string $url): string
-    {
-        $normalized = strtolower(trim(strtok($contentType, ';') ?: ''));
-
-        return match ($normalized) {
-            'image/jpeg', 'image/jpg' => 'jpg',
-            'image/png' => 'png',
-            'image/webp' => 'webp',
-            default => $this->extensionFromUrl($url),
-        };
-    }
-
-    private function extensionFromUrl(string $url): string
-    {
-        $path = (string) parse_url($url, PHP_URL_PATH);
-        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-
-        return in_array($extension, ['jpg', 'jpeg', 'png', 'webp'], true) ? $extension : 'jpg';
     }
 
     private function client(): \Illuminate\Http\Client\PendingRequest

@@ -24,9 +24,9 @@
                 {{ __('admin.auth.subtitle') }}
             </p>
 
-            @if ($errors->has('identifier'))
-                <div class="install-alert mt-5 p-4 text-sm leading-6">
-                    {{ $errors->first('identifier') }}
+            @if ($errors->any())
+                <div role="alert" class="install-alert mt-5 p-4 text-sm leading-6">
+                    {{ $errors->first() }}
                 </div>
             @endif
 
@@ -40,6 +40,9 @@
                         name="identifier"
                         value="{{ old('identifier') }}"
                         autocomplete="username"
+                        autocapitalize="none"
+                        spellcheck="false"
+                        required
                         class="install-input mt-2"
                     >
                     <span class="mt-2 block text-xs leading-5 text-zinc-500">
@@ -53,14 +56,22 @@
                         type="password"
                         name="password"
                         autocomplete="current-password"
+                        required
                         class="install-input mt-2"
                     >
+                </label>
+
+                <label class="flex min-h-11 items-center gap-3 text-sm font-medium text-zinc-700">
+                    <input type="checkbox" name="remember" value="1" class="h-5 w-5 rounded" @checked(old('remember'))>
+                    <span>{{ __('admin.auth.remember') }}</span>
                 </label>
 
                 <button type="submit" class="install-button-primary w-full rounded-full px-5 py-3 text-sm font-semibold">
                     {{ __('admin.auth.submit') }}
                 </button>
             </form>
+
+            <div class="mt-6 flex justify-center">@include('partials.language-switch')</div>
         </section>
     </div>
 @endsection

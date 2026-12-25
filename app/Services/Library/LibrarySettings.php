@@ -23,6 +23,8 @@ class LibrarySettings
 
     public const GUEST_PRIVATE_DETAILS_KEY = 'guest_private_details';
 
+    public const WISHLIST_PUBLIC_KEY = 'wishlist_public';
+
     public const VISIBILITY_PUBLIC = 'public';
 
     public const VISIBILITY_PRIVATE = 'private';
@@ -162,6 +164,17 @@ class LibrarySettings
     public function setGuestsSeePrivateDetails(bool $visible): void
     {
         $this->settings->set(self::SERVICE, self::GUEST_PRIVATE_DETAILS_KEY, $visible ? '1' : '0', false);
+    }
+
+    /** Handy for gift ideas, but a wishlist stays private until its owner shares it. */
+    public function wishlistPublic(): bool
+    {
+        return $this->booleanValue($this->settings->get(self::SERVICE, self::WISHLIST_PUBLIC_KEY, '0'), false);
+    }
+
+    public function setWishlistPublic(bool $public): void
+    {
+        $this->settings->set(self::SERVICE, self::WISHLIST_PUBLIC_KEY, $public ? '1' : '0', false);
     }
 
     /**

@@ -9,7 +9,6 @@ use App\Http\Requests\Admin\ItemUpsertRequest;
 use App\Models\Item;
 use App\Services\Installer\InstallationState;
 use App\Services\Library\LibrarySettings;
-use App\Services\Metadata\Providers\UpcItemDbBarcodeLookupProvider;
 use App\Support\AdminNavigation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -34,7 +33,9 @@ class AdminCollectionController extends Controller
 
         $filters = $this->filters($request, $librarySettings);
 
-        $query = Item::query()
+        $wishlist = $request->boolean('wishlist');
+
+        $query = ($wishlist ? Item::wishlist() : Item::query())
             ->withExists(['itemLoans as has_active_loan' => fn ($query) => $query->active()]);
 
         if ($filters['search'] !== null) {
@@ -60,10 +61,11 @@ class AdminCollectionController extends Controller
             'navigation' => $navigation->items($request->route()?->getName()),
             'items' => $items,
             'filters' => $filters,
+            'wishlist' => $wishlist,
             'typeOptions' => $this->typeOptions($librarySettings),
             'formatLabels' => $this->formatLabels(),
             'conditionLabels' => $this->conditionLabels(),
-            'loansEnabled' => $librarySettings->loansEnabled(),
+            'loansEnabled' => $librarySettings->loansEnabled() && ! $wishlist,
         ]);
     }
 
@@ -83,6 +85,7 @@ class AdminCollectionController extends Controller
         return view('admin.collection.create', [
             'navigation' => $navigation->items($request->route()?->getName()),
             'item' => new Item(),
+            'wishlist' => $request->boolean('wishlist'),
             'typeOptions' => $this->typeOptions($librarySettings),
             'conditionOptions' => $this->conditionOptions(),
             'formatOptions' => $this->formatOptions(),
@@ -90,7 +93,6 @@ class AdminCollectionController extends Controller
             'backUrl' => route('admin.collection.index'),
             'locationsEnabled' => $librarySettings->locationsEnabled(),
             'locationOptions' => $librarySettings->locations(),
-            'barcodeLookupEnabled' => app(UpcItemDbBarcodeLookupProvider::class)->enabled(),
         ]);
     }
 
@@ -109,8 +111,8 @@ class AdminCollectionController extends Controller
         return view('admin.collection.show', [
             'navigation' => $navigation->items($request->route()?->getName()),
             'item' => $item->load(['itemLoans' => fn ($query) => $query->active()]),
-            'backUrl' => route('admin.collection.index'),
-            'loansEnabled' => $librarySettings->loansEnabled(),
+            'backUrl' => route('admin.collection.index', $item->isWished() ? ['wishlist' => 1] : []),
+            'loansEnabled' => $librarySettings->loansEnabled() && ! $item->isWished(),
             'activeLoan' => $item->itemLoans->first(),
         ]);
     }
@@ -122,7 +124,7 @@ class AdminCollectionController extends Controller
         }
 
         $data = $request->normalizedData();
-        $data['status'] = ItemStatus::Owned->value;
+        $data['status'] = ($request->boolean('wishlist') ? ItemStatus::Wanted : ItemStatus::Owned)->value;
         if ($request->hasFile('cover_image')) {
             $data['cover_path'] = $this->storeCover($request->file('cover_image'));
         } elseif ($request->boolean('remove_cover')) {
@@ -131,8 +133,7 @@ class AdminCollectionController extends Controller
 
         $item = Item::query()->create($data);
 
-        return redirect()
-            ->route('admin.collection.index')
+        return $this->toList($item)
             ->with('status', __('admin.collection.notifications.created', ['title' => $item->title]));
     }
 
@@ -157,10 +158,9 @@ class AdminCollectionController extends Controller
             'conditionOptions' => $this->conditionOptions(),
             'formatOptions' => $this->formatOptions(),
             'selectedType' => $selectedType,
-            'backUrl' => route('admin.collection.index'),
+            'backUrl' => route('admin.collection.index', $item->isWished() ? ['wishlist' => 1] : []),
             'locationsEnabled' => $librarySettings->locationsEnabled(),
             'locationOptions' => $librarySettings->locations(),
-            'barcodeLookupEnabled' => app(UpcItemDbBarcodeLookupProvider::class)->enabled(),
         ]);
     }
 
@@ -190,8 +190,7 @@ class AdminCollectionController extends Controller
             $this->deleteStoredCover($originalCoverPath);
         }
 
-        return redirect()
-            ->route('admin.collection.index')
+        return $this->toList($item)
             ->with('status', __('admin.collection.notifications.updated', ['title' => $item->title]));
     }
 
@@ -206,9 +205,29 @@ class AdminCollectionController extends Controller
         $item->delete();
         $this->deleteStoredCover($coverPath);
 
-        return redirect()
-            ->route('admin.collection.index')
+        return $this->toList($item)
             ->with('status', __('admin.collection.notifications.deleted', ['title' => $title]));
+    }
+
+    /** A wished item was bought: it joins the collection as a new arrival. */
+    public function acquire(Item $item): RedirectResponse
+    {
+        abort_unless($item->isWished(), 404);
+
+        $item->forceFill([
+            'status' => ItemStatus::Owned->value,
+            'acquired_at' => $item->acquired_at ?? now()->toDateString(),
+            'created_at' => now(),
+        ])->save();
+
+        return redirect()
+            ->route('admin.collection.edit', $item)
+            ->with('status', __('admin.wishlist.acquired', ['title' => $item->title]));
+    }
+
+    private function toList(Item $item): RedirectResponse
+    {
+        return redirect()->route('admin.collection.index', $item->isWished() ? ['wishlist' => 1] : []);
     }
 
     /**
@@ -241,7 +260,7 @@ class AdminCollectionController extends Controller
             return;
         }
 
-        if (Item::query()->where('cover_path', $coverPath)->exists()) {
+        if (Item::withWishlist()->where('cover_path', $coverPath)->exists()) {
             return;
         }
 

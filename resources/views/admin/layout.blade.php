@@ -2,9 +2,8 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
     <head>
         <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
-        <meta name="theme-color" content="#050507">
+        @include('partials.app-head')
         <meta name="robots" content="noindex">
         <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
         <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
@@ -21,7 +20,7 @@
         class="admin-body library-body admin-accent-{{ $adminAccentTheme['key'] ?? 'orange' }} min-h-screen text-white antialiased"
         style="--library-accent: {{ $adminAccentTheme['rgb'] ?? '249 115 22' }}; --library-accent-contrast: {{ $adminAccentTheme['contrastRgb'] ?? '23 13 2' }}; --admin-accent: {{ $adminAccentTheme['rgb'] ?? '249 115 22' }}; --admin-accent-contrast: {{ $adminAccentTheme['contrastRgb'] ?? '23 13 2' }};"
     >
-        <div x-data="{ menuOpen: false }" class="min-h-screen lg:grid lg:grid-cols-[16.5rem_minmax(0,1fr)]">
+        <div x-data="{ menuOpen: false }" x-on:keydown.escape.window="menuOpen = false" class="min-h-screen lg:grid lg:grid-cols-[16.5rem_minmax(0,1fr)]">
             <header class="library-mobile-header sticky top-0 z-40 flex items-center justify-between gap-3 px-4 py-3 lg:hidden">
                 <a href="{{ route('admin') }}" class="library-brand">
                     <span class="library-mobile-logo">
@@ -36,7 +35,7 @@
                     aria-controls="admin-mobile-menu"
                     x-bind:aria-expanded="menuOpen.toString()"
                 >
-                    @include('admin.icon', ['name' => 'collection', 'class' => 'h-5 w-5'])
+                    @include('admin.icon', ['name' => 'menu', 'class' => 'h-5 w-5'])
                     <span class="sr-only">{{ __('library.navigation.menu') }}</span>
                 </button>
             </header>
@@ -60,8 +59,8 @@
                             </span>
                         </a>
                         <button type="button" x-on:click="menuOpen = false" class="library-icon-button">
-                            @include('admin.icon', ['name' => 'minimize', 'class' => 'h-5 w-5'])
-                            <span class="sr-only">{{ __('library.navigation.menu') }}</span>
+                            @include('admin.icon', ['name' => 'close', 'class' => 'h-5 w-5'])
+                            <span class="sr-only">{{ __('library.navigation.close') }}</span>
                         </button>
                     </div>
 

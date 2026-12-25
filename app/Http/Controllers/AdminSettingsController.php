@@ -2,17 +2,21 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Backups\BackupService;
 use App\Services\ExternalServices\ExternalServiceSettings;
 use App\Services\Installer\InstallationState;
 use App\Services\Library\LibrarySettings;
 use App\Services\Updates\ReleaseCheckResult;
 use App\Services\Updates\UpdateService;
 use App\Support\AdminNavigation;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Throwable;
@@ -26,6 +30,7 @@ class AdminSettingsController extends Controller
         ExternalServiceSettings $settings,
         LibrarySettings $librarySettings,
         UpdateService $updateService,
+        BackupService $backups,
     ): RedirectResponse|View {
         if ($redirect = $this->guardAdmin($installationState)) {
             return $redirect;
@@ -39,6 +44,8 @@ class AdminSettingsController extends Controller
             'loansEnabled' => $librarySettings->loansEnabled(),
             'libraryVisibility' => $librarySettings->visibility(),
             'guestPrivateDetails' => $librarySettings->guestsSeePrivateDetails(),
+            'wishlistPublic' => $librarySettings->wishlistPublic(),
+            'backups' => $backups->all(),
             'accentColor' => $librarySettings->accentColor(),
             'accentColorOptions' => $this->accentColorOptions($librarySettings),
             'locationsEnabled' => $librarySettings->locationsEnabled(),
@@ -65,6 +72,7 @@ class AdminSettingsController extends Controller
             'loans_enabled' => ['nullable', 'boolean'],
             'library_visibility' => ['required', Rule::in(['public', 'private'])],
             'guest_private_details' => ['nullable', 'boolean'],
+            'wishlist_public' => ['nullable', 'boolean'],
             'accent_color' => ['required', Rule::in(array_keys($librarySettings->accentColorOptions()))],
             'locations_enabled' => ['nullable', 'boolean'],
             'locations' => ['nullable', 'string', 'max:2000'],
@@ -86,6 +94,7 @@ class AdminSettingsController extends Controller
         $librarySettings->setLoansEnabled($request->boolean('loans_enabled'));
         $librarySettings->setVisibility($validated['library_visibility']);
         $librarySettings->setGuestsSeePrivateDetails($request->boolean('guest_private_details'));
+        $librarySettings->setWishlistPublic($request->boolean('wishlist_public'));
         $librarySettings->setAccentColor($validated['accent_color']);
         $librarySettings->setLocationsEnabled($request->boolean('locations_enabled'));
         $librarySettings->setLocations(preg_split('/\R/u', (string) ($validated['locations'] ?? '')) ?: []);
@@ -162,11 +171,96 @@ class AdminSettingsController extends Controller
             Cache::forget('shelfvault.igdb.access_token');
         }
 
+        // "Test connection" sends the same form, so the values just typed are saved, then tested.
+        if ($request->boolean('test_after_save')) {
+            return $this->testExternalService($installationState, $settings, $service);
+        }
+
         return redirect()
             ->route('admin.settings.index')
             ->with('status', __('admin.settings.external_saved', [
                 'service' => __('admin.settings.integrations.'.$service.'.title'),
             ]));
+    }
+
+    /**
+     * Returns one key saved from the admin, after the password was confirmed in the last ten minutes.
+     * Keys defined in .env are never returned.
+     */
+    public function revealSecret(Request $request, ExternalServiceSettings $settings, string $service, string $key): JsonResponse
+    {
+        $this->abortUnlessSecret($service, $key);
+
+        $confirmedAt = (int) $request->session()->get('shelfvault.secrets_confirmed_at', 0);
+
+        if ($confirmedAt < now()->subMinutes(10)->getTimestamp()) {
+            $password = $request->input('secret_password');
+
+            if (! is_string($password) || $password === '') {
+                return $this->privateJson(['message' => __('admin.settings.secrets.password_placeholder')], 423);
+            }
+
+            if (! Hash::check($password, (string) $request->user()?->password)) {
+                return $this->privateJson(['message' => __('admin.settings.secrets.wrong_password')], 422);
+            }
+
+            $request->session()->put('shelfvault.secrets_confirmed_at', now()->getTimestamp());
+        }
+
+        $value = $settings->storedSecret($service, $key);
+
+        abort_if($value === null, 404);
+
+        return $this->privateJson(['value' => $value]);
+    }
+
+    public function destroySecret(ExternalServiceSettings $settings, string $service, string $key): JsonResponse
+    {
+        $this->abortUnlessSecret($service, $key);
+
+        $settings->delete($service, $key);
+
+        if ($service === 'igdb') {
+            Cache::forget('shelfvault.igdb.access_token');
+        }
+
+        return $this->privateJson(['removed' => true]);
+    }
+
+    public function updatePassword(Request $request): RedirectResponse
+    {
+        $validated = $request->validateWithBag('password', [
+            'current_password' => ['required', 'string', 'current_password'],
+            'new_password' => ['required', 'string', 'min:12', 'max:128', 'confirmed', 'different:current_password'],
+        ], [], [
+            'current_password' => __('admin.settings.password.current'),
+            'new_password' => __('admin.settings.password.new'),
+        ]);
+
+        // The model casts the password as hashed. A new remember token signs out remembered devices.
+        $request->user()->forceFill([
+            'password' => $validated['new_password'],
+            'remember_token' => Str::random(60),
+        ])->save();
+
+        $request->session()->regenerate();
+
+        return redirect()->route('admin.settings.index')->with('status', __('admin.settings.password.saved'));
+    }
+
+    private function abortUnlessSecret(string $service, string $key): void
+    {
+        $field = collect($this->serviceDefinitions()[$service]['fields'] ?? [])->firstWhere('key', $key);
+
+        abort_unless((bool) ($field['secret'] ?? false), 404);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function privateJson(array $data, int $status = 200): JsonResponse
+    {
+        return response()->json($data, $status, ['Cache-Control' => 'no-store, private']);
     }
 
     public function testExternalService(
@@ -343,6 +437,15 @@ class AdminSettingsController extends Controller
                 'variables' => [],
                 'testable' => false,
                 'fields' => [],
+            ],
+            'ean_search' => [
+                'icon' => 'barcode',
+                'tone' => 'rose',
+                'variables' => ['EAN_SEARCH_TOKEN'],
+                'testable' => false,
+                'fields' => [
+                    ['key' => 'token', 'secret' => true, 'config' => 'services.ean_search.token'],
+                ],
             ],
         ];
     }

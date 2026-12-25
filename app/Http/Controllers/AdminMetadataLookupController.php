@@ -9,7 +9,9 @@ use App\Services\Metadata\BoardGameGeekSearchService;
 use App\Services\Metadata\IgdbVideoGameSearchService;
 use App\Services\Metadata\MetadataLookupResult;
 use App\Services\Metadata\TmdbMovieSearchService;
+use App\Services\Metadata\Providers\LocalItemBarcodeLookupProvider;
 use App\Services\Library\LibrarySettings;
+use App\Support\Barcode;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -42,7 +44,7 @@ class AdminMetadataLookupController extends Controller
         if ($validated['mode'] === 'title') {
             $result = $this->searchByTitle($validated, $tmdbMovieSearchService, $igdbVideoGameSearchService, $boardGameGeekSearchService);
         } else {
-            $result = $this->searchByBarcode($validated, $barcodeLookupService, $tmdbMovieSearchService);
+            $result = $this->searchByBarcode($validated, $barcodeLookupService, $tmdbMovieSearchService, $igdbVideoGameSearchService, $boardGameGeekSearchService);
         }
 
         return response()->json($result->toArray(), $result->statusCode);
@@ -186,8 +188,13 @@ class AdminMetadataLookupController extends Controller
     /**
      * @param  array<string, mixed>  $validated
      */
-    private function searchByBarcode(array $validated, BarcodeLookupService $barcodeLookupService, TmdbMovieSearchService $tmdbMovieSearchService): MetadataLookupResult
-    {
+    private function searchByBarcode(
+        array $validated,
+        BarcodeLookupService $barcodeLookupService,
+        TmdbMovieSearchService $tmdbMovieSearchService,
+        IgdbVideoGameSearchService $igdbVideoGameSearchService,
+        BoardGameGeekSearchService $boardGameGeekSearchService,
+    ): MetadataLookupResult {
         $barcode = trim((string) ($validated['barcode'] ?? ''));
         $type = trim((string) ($validated['type'] ?? ''));
 
@@ -199,7 +206,7 @@ class AdminMetadataLookupController extends Controller
             return MetadataLookupResult::invalid(__('admin.collection.lookup.enter_barcode_to_search'));
         }
 
-        if (! preg_match('/^\d{8,14}$/', $barcode)) {
+        if (! Barcode::isValid($barcode)) {
             return MetadataLookupResult::invalid(__('admin.collection.lookup.enter_valid_barcode'));
         }
 
@@ -211,21 +218,33 @@ class AdminMetadataLookupController extends Controller
 
         $data = $lookup->data;
 
-        if ($tmdbMovieSearchService->configured() && $this->shouldSearchTmdbFromBarcode($data)) {
-            $tmdbResult = $tmdbMovieSearchService->search(
-                (string) ($data['title'] ?? ''),
-                isset($data['release_year']) ? (int) $data['release_year'] : null,
+        $candidate = [
+            'query' => $barcode,
+            'candidates' => [$this->mapBarcodeCandidate($data)],
+        ];
+
+        // Say so before anything else: scanning is also how you check a shop's shelf against your own.
+        if ($lookup->source === class_basename(LocalItemBarcodeLookupProvider::class)) {
+            return MetadataLookupResult::found($candidate, __('admin.collection.metadata.already_owned', ['title' => $data['title'] ?? $barcode]), 'barcode');
+        }
+
+        // Barcode services only know a shop title: use it to find the full details for this type.
+        $searchType = $type !== '' ? $type : (string) ($data['type'] ?? '');
+
+        if ($searchType !== '' && filled($data['title'] ?? null)) {
+            $details = $this->searchByTitle(
+                ['type' => $searchType, 'title' => $data['title'], 'release_year' => $data['release_year'] ?? null],
+                $tmdbMovieSearchService,
+                $igdbVideoGameSearchService,
+                $boardGameGeekSearchService,
             );
 
-            if ($tmdbResult->status === 'found') {
-                return $tmdbResult;
+            if ($details->status === 'found') {
+                return $details;
             }
         }
 
-        return MetadataLookupResult::found([
-            'query' => $barcode,
-            'candidates' => [$this->mapBarcodeCandidate($data)],
-        ], __('admin.collection.metadata.results_found'), 'barcode');
+        return MetadataLookupResult::found($candidate, __('admin.collection.metadata.results_found'), 'barcode');
     }
 
     /**
@@ -239,7 +258,7 @@ class AdminMetadataLookupController extends Controller
             return MetadataLookupResult::invalid(__('admin.collection.lookup.enter_barcode_to_search'));
         }
 
-        if (! preg_match('/^\d{8,14}$/', $barcode)) {
+        if (! Barcode::isValid($barcode)) {
             return MetadataLookupResult::invalid(__('admin.collection.lookup.enter_valid_barcode'));
         }
 
@@ -269,15 +288,6 @@ class AdminMetadataLookupController extends Controller
             'poster_url' => $data['cover_url'] ?? null,
             'type' => $data['type'] ?? null,
         ], static fn (mixed $value): bool => $value !== null && $value !== '');
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     */
-    private function shouldSearchTmdbFromBarcode(array $data): bool
-    {
-        return (($data['type'] ?? null) === ItemType::Film->value || ! filled($data['type'] ?? null))
-            && filled($data['title'] ?? null);
     }
 
     private function translateBarcodeLookupResult(\App\Services\Metadata\BarcodeLookupResult $lookup, string $barcode): MetadataLookupResult

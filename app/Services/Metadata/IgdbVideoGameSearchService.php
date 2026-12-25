@@ -28,6 +28,10 @@ class IgdbVideoGameSearchService
 
     public function configured(): bool
     {
+        if (! $this->settings()->isEnabled('igdb')) {
+            return false;
+        }
+
         $clientId = $this->secret('client_id', 'services.igdb.client_id');
         $accessToken = $this->secret('access_token', 'services.igdb.access_token');
         $clientSecret = $this->secret('client_secret', 'services.igdb.client_secret');
@@ -297,24 +301,11 @@ class IgdbVideoGameSearchService
     private function importCover(string $coverUrl, int $igdbId, string $title): array
     {
         try {
-            $response = Http::accept('image/*')
-                ->timeout((int) config('barcode.cover_timeout', 8))
-                ->get($coverUrl);
+            $path = app(CoverStore::class)->import($coverUrl, 'igdb', $title !== '' ? $title : (string) $igdbId);
 
-            if (! $response->successful()) {
+            if ($path === null) {
                 return ['warning' => __('admin.collection.metadata.igdb_cover_import_failed')];
             }
-
-            $contentType = (string) $response->header('Content-Type', '');
-            $extension = $this->extensionForContentType($contentType, $coverUrl);
-            $path = sprintf(
-                'covers/igdb-%s-%s.%s',
-                Str::slug($title !== '' ? $title : (string) $igdbId),
-                Str::lower(Str::random(8)),
-                $extension,
-            );
-
-            Storage::disk('public')->put($path, $response->body());
 
             return [
                 'cover_path' => $path,
@@ -323,26 +314,6 @@ class IgdbVideoGameSearchService
         } catch (Throwable) {
             return ['warning' => __('admin.collection.metadata.igdb_cover_import_failed')];
         }
-    }
-
-    private function extensionForContentType(string $contentType, string $url): string
-    {
-        $normalized = strtolower(trim(strtok($contentType, ';') ?: ''));
-
-        return match ($normalized) {
-            'image/jpeg', 'image/jpg' => 'jpg',
-            'image/png' => 'png',
-            'image/webp' => 'webp',
-            default => $this->extensionFromUrl($url),
-        };
-    }
-
-    private function extensionFromUrl(string $url): string
-    {
-        $path = (string) parse_url($url, PHP_URL_PATH);
-        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-
-        return in_array($extension, ['jpg', 'jpeg', 'png', 'webp'], true) ? $extension : 'jpg';
     }
 
     private function client(): \Illuminate\Http\Client\PendingRequest

@@ -61,6 +61,35 @@ class Item extends Model
         'designer',
     ];
 
+    /** Wished items share the table but are never part of the collection unless asked for. */
+    protected static function booted(): void
+    {
+        static::addGlobalScope('owned_only', fn (Builder $query) => $query->where($query->qualifyColumn('status'), '!=', ItemStatus::Wanted->value));
+    }
+
+    /** @return Builder<static> */
+    public static function withWishlist(): Builder
+    {
+        return static::query()->withoutGlobalScope('owned_only');
+    }
+
+    /** @return Builder<static> */
+    public static function wishlist(): Builder
+    {
+        return static::withWishlist()->where('status', ItemStatus::Wanted->value);
+    }
+
+    public function isWished(): bool
+    {
+        return $this->status === ItemStatus::Wanted;
+    }
+
+    /** Pages receive wished items too: each controller decides who may see them. */
+    public function resolveRouteBindingQuery($query, $value, $field = null)
+    {
+        return parent::resolveRouteBindingQuery($query, $value, $field)->withoutGlobalScope('owned_only');
+    }
+
     protected function casts(): array
     {
         return [

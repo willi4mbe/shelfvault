@@ -3,7 +3,7 @@
 @foreach ($navigation as $item)
         @php($icon = match ($item['key']) {
             'home' => 'home',
-            'favorites' => 'recent_additions',
+            'favorites' => 'heart',
             'film' => 'films',
             'tv_series' => 'tv_series',
             'video_game' => 'video_games',
@@ -13,15 +13,6 @@
             default => 'collection',
         })
 
-        @if ($item['disabled'] ?? false)
-            <span class="library-nav-link library-nav-link-disabled">
-                <span class="library-nav-link-label">
-                    @include('admin.icon', ['name' => $icon, 'class' => 'h-4 w-4'])
-                    <span>{{ __('library.navigation.'.$item['key']) }}</span>
-                </span>
-                <span class="library-nav-soon">{{ __('library.navigation.wishlist_soon') }}</span>
-            </span>
-        @else
             <a
                 href="{{ $item['href'] }}"
                 @class([
@@ -35,7 +26,6 @@
                     <span>{{ __('library.navigation.'.$item['key']) }}</span>
                 </span>
             </a>
-        @endif
     @endforeach
     </div>
 </nav>

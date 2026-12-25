@@ -3,7 +3,7 @@
 @section('title', __('library.meta.title', ['name' => $libraryName]))
 
 @section('content')
-    <div class="space-y-8">
+    <div class="library-home space-y-8">
         <section class="library-home-dashboard">
             <div class="library-home-intro">
                 <p>{{ __('library.hero.eyebrow') }}</p>

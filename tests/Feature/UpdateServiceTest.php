@@ -209,6 +209,33 @@ class UpdateServiceTest extends TestCase
         $this->assertSame('memory_limit=256M', File::get($this->appRoot.'/.user.ini'));
     }
 
+    public function test_update_leaves_unrelated_files_and_custom_rules_alone(): void
+    {
+        File::ensureDirectoryExists($this->appRoot.'/other-site');
+        File::put($this->appRoot.'/other-site/index.html', 'neighbour');
+        File::put($this->appRoot.'/google-check.html', 'proof');
+        File::put($this->appRoot.'/.htaccess', "# BEGIN Custom\nRewriteRule ^keep$ /kept [L]\n# END Custom\nAddHandler application/x-httpd-php83 .php\nOLD RULE\n");
+
+        $zip = $this->buildPackageZip(['VERSION' => '1.1.0', '.htaccess' => "NEW RULE\n"]);
+
+        Http::fake([
+            'https://updates.example.test/manifest.json' => Http::response($this->manifest('1.1.0', hash('sha256', $zip)), 200),
+            'https://updates.example.test/ShelfVault-1.1.0.zip' => Http::response($zip, 200),
+        ]);
+
+        $service = app(UpdateService::class);
+        $service->install($service->check()->toArray());
+
+        $this->assertSame('neighbour', File::get($this->appRoot.'/other-site/index.html'));
+        $this->assertSame('proof', File::get($this->appRoot.'/google-check.html'));
+
+        $htaccess = File::get($this->appRoot.'/.htaccess');
+        $this->assertStringContainsString('NEW RULE', $htaccess);
+        $this->assertStringContainsString('RewriteRule ^keep$ /kept [L]', $htaccess);
+        $this->assertStringContainsString('AddHandler application/x-httpd-php83 .php', $htaccess);
+        $this->assertStringNotContainsString('OLD RULE', $htaccess);
+    }
+
     private function writeInstalledAppRoot(): void
     {
         foreach ([

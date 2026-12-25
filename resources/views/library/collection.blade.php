@@ -19,11 +19,7 @@
         @if ($items->count() === 0)
             @include('library.partials.empty', ['filtered' => $filters['search'] !== null || $filters['type'] !== null || $filters['favorite'] || $filters['availability'] !== null || $filters['year'] !== null || $filters['genre'] !== null])
         @else
-            <section class="library-poster-grid">
-                @foreach ($items as $item)
-                    <x-library.poster-card :item="$item" :loans-enabled="$loansEnabled" />
-                @endforeach
-            </section>
+            @include('library.partials.items')
 
             <div class="library-pagination">
                 {{ $items->links() }}

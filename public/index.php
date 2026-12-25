@@ -14,6 +14,16 @@ if ($requestPath === '/install' || str_starts_with($requestPath, '/install/')) {
     return;
 }
 
+// Without a configuration Laravel cannot boot at all: send a fresh install to the setup page.
+if (! is_file(__DIR__.'/../.env')
+    && ! is_file(__DIR__.'/../storage/app/shelfvault/installed.lock')
+    && (string) getenv('APP_KEY') === ''
+) {
+    header('Location: '.rtrim(str_replace('\\', '/', dirname((string) ($_SERVER['SCRIPT_NAME'] ?? ''))), '/').'/install.php', true, 302);
+
+    return;
+}
+
 // Determine if the application is in maintenance mode...
 if (file_exists($maintenance = __DIR__.'/../storage/framework/maintenance.php')) {
     require $maintenance;

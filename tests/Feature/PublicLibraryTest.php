@@ -89,11 +89,11 @@ class PublicLibraryTest extends TestCase
             ->assertDontSee(route('library.type', 'board_game'), false);
     }
 
-    public function test_public_home_limits_recent_items_to_six_newest_items(): void
+    public function test_public_home_limits_recent_items_to_twelve_newest_items(): void
     {
         app(LibrarySettings::class)->setEnabledTypes(['film']);
 
-        foreach (range(1, 7) as $day) {
+        foreach (range(1, 13) as $day) {
             Item::factory()->film()->create([
                 'title' => 'Recent Film '.$day,
                 'created_at' => now()->subDays($day),
@@ -103,19 +103,12 @@ class PublicLibraryTest extends TestCase
         $this->get(route('library.home'))
             ->assertOk()
             ->assertViewHas('recentItems', function ($items): bool {
-                return $items->count() === 6
-                    && $items->pluck('title')->all() === [
-                        'Recent Film 1',
-                        'Recent Film 2',
-                        'Recent Film 3',
-                        'Recent Film 4',
-                        'Recent Film 5',
-                        'Recent Film 6',
-                    ];
+                return $items->count() === 12
+                    && $items->pluck('title')->all() === array_map(static fn (int $day): string => 'Recent Film '.$day, range(1, 12));
             })
             ->assertSee('Recent Film 1')
-            ->assertSee('Recent Film 6')
-            ->assertDontSee('Recent Film 7');
+            ->assertSee('Recent Film 12')
+            ->assertDontSee('Recent Film 13');
     }
 
     public function test_public_home_limits_active_loans_to_six_oldest_loans_first(): void
@@ -356,7 +349,7 @@ class PublicLibraryTest extends TestCase
             ->assertSee('normal')
             ->assertSee('test')
             ->assertSee('maison')
-            ->assertSee('2026-04-08')
+            ->assertSee(\Carbon\Carbon::parse('2026-04-08')->locale(app()->getLocale())->isoFormat('LL'))
             ->assertSee(__('library.detail.metadata'))
             ->assertSee('Warner Bros. Pictures')
             ->assertSee('786892')

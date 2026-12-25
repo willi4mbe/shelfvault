@@ -191,23 +191,63 @@ class AdminBarcodeLookupTest extends TestCase
         Http::fakeSequence()->push(['items' => []])->push([], 429);
 
         $this->lookupBarcode()->assertOk()->assertJsonPath('status', 'not_found');
-        $this->lookupBarcode()->assertStatus(502)
-            ->assertJsonPath('message', __('admin.collection.metadata.barcode_service_error'));
+        // An unknown code is remembered for a day, so it does not use the quota again.
+        $this->lookupBarcode()->assertOk()->assertJsonPath('status', 'not_found');
+        Http::assertSentCount(1);
+
+        $this->lookupBarcode('4006381333931')->assertStatus(429)
+            ->assertJsonPath('message', __('admin.collection.metadata.barcode_quota'));
     }
 
-    public function test_scan_controls_only_appear_when_online_lookup_is_enabled(): void
+    public function test_paid_lookup_uses_the_admins_token_and_reports_its_quota(): void
     {
-        $this->actingAs(User::query()->first());
+        config(['barcode.providers' => [\App\Services\Metadata\Providers\EanSearchBarcodeLookupProvider::class]]);
+        $settings = app(ExternalServiceSettings::class);
+        $settings->set('ean_search', 'enabled', '1', false);
+        Http::fakeSequence()->push([['ean' => '4006381333931', 'name' => 'Le Voyage - DVD']])->push('', 402);
 
-        $this->get(route('admin.collection.create'))->assertOk()->assertDontSee('openScanner()', false);
+        $this->lookupBarcode('4006381333931')->assertJsonPath('status', 'no_source');
+        $settings->set('ean_search', 'token', 'my-token', true);
 
-        $this->enableOnlineLookup();
+        $this->lookupBarcode('4006381333931')->assertOk()->assertJsonPath('data.title', 'Le Voyage');
+        Http::assertSent(fn ($request): bool => $request['token'] === 'my-token' && $request['ean'] === '4006381333931');
+        $this->lookupBarcode('883929000128')->assertStatus(429);
+    }
 
-        $this->get(route('admin.collection.create'))
+    public function test_scanning_is_available_without_any_online_service(): void
+    {
+        $this->actingAs(User::query()->first())
+            ->get(route('admin.collection.create'))
             ->assertOk()
             ->assertSee('openScanner()', false)
             ->assertSee('x-ref="scannerVideo"', false)
             ->assertSee(__('admin.collection.lookup.search_by_barcode'));
+    }
+
+    public function test_a_scanned_upc_matches_an_owned_item_saved_as_ean_and_says_so(): void
+    {
+        Http::fake();
+        Item::factory()->film()->create(['title' => 'Heat', 'barcode' => '0883929000128']);
+
+        $this->actingAs(User::query()->first())
+            ->postJson(route('admin.collection.metadata.barcode.lookup'), ['mode' => 'barcode', 'barcode' => '883929000128', 'type' => 'film'])
+            ->assertOk()
+            ->assertJsonPath('message', __('admin.collection.metadata.already_owned', ['title' => 'Heat']))
+            ->assertJsonPath('data.candidates.0.title', 'Heat');
+
+        Http::assertNothingSent();
+    }
+
+    public function test_a_mistyped_barcode_is_refused_before_any_request(): void
+    {
+        $this->enableOnlineLookup();
+        Http::fake();
+
+        $this->actingAs(User::query()->first())
+            ->postJson(route('admin.collection.metadata.barcode.lookup'), ['mode' => 'barcode', 'barcode' => '4006381333932'])
+            ->assertStatus(422);
+
+        Http::assertNothingSent();
     }
 
     private function enableOnlineLookup(): void
@@ -216,9 +256,9 @@ class AdminBarcodeLookupTest extends TestCase
         app(ExternalServiceSettings::class)->set('upcitemdb', 'enabled', '1', false);
     }
 
-    private function lookupBarcode(): \Illuminate\Testing\TestResponse
+    private function lookupBarcode(string $barcode = '1234567890123'): \Illuminate\Testing\TestResponse
     {
         return $this->actingAs(User::query()->first())
-            ->postJson(route('admin.collection.barcode-lookup'), ['barcode' => '1234567890123', 'type' => 'film']);
+            ->postJson(route('admin.collection.barcode-lookup'), ['barcode' => $barcode, 'type' => 'film']);
     }
 }

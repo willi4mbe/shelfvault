@@ -22,6 +22,10 @@ class TmdbMovieSearchService
 
     public function configured(): bool
     {
+        if (! $this->settings()->isEnabled('tmdb')) {
+            return false;
+        }
+
         return filled($this->secret('api_key', 'services.tmdb.api_key'))
             || filled($this->secret('bearer_token', 'services.tmdb.bearer_token'));
     }
@@ -292,24 +296,11 @@ class TmdbMovieSearchService
         $posterUrl = $baseUrl.'/'.ltrim($posterPath, '/');
 
         try {
-            $response = Http::accept('image/*')
-                ->timeout((int) config('barcode.cover_timeout', 8))
-                ->get($posterUrl);
+            $path = app(CoverStore::class)->import($posterUrl, 'tmdb', $title !== '' ? $title : (string) $tmdbId);
 
-            if (! $response->successful()) {
+            if ($path === null) {
                 return ['warning' => __('admin.collection.metadata.poster_import_failed')];
             }
-
-            $contentType = (string) $response->header('Content-Type', '');
-            $extension = $this->extensionForContentType($contentType, $posterUrl);
-            $path = sprintf(
-                'covers/tmdb-%s-%s.%s',
-                Str::slug($title !== '' ? $title : (string) $tmdbId),
-                Str::lower(Str::random(8)),
-                $extension,
-            );
-
-            Storage::disk('public')->put($path, $response->body());
 
             return [
                 'cover_path' => $path,
@@ -318,26 +309,6 @@ class TmdbMovieSearchService
         } catch (Throwable) {
             return ['warning' => __('admin.collection.metadata.poster_import_failed')];
         }
-    }
-
-    private function extensionForContentType(string $contentType, string $url): string
-    {
-        $normalized = strtolower(trim(strtok($contentType, ';') ?: ''));
-
-        return match ($normalized) {
-            'image/jpeg', 'image/jpg' => 'jpg',
-            'image/png' => 'png',
-            'image/webp' => 'webp',
-            default => $this->extensionFromUrl($url),
-        };
-    }
-
-    private function extensionFromUrl(string $url): string
-    {
-        $path = (string) parse_url($url, PHP_URL_PATH);
-        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-
-        return in_array($extension, ['jpg', 'jpeg', 'png', 'webp'], true) ? $extension : 'jpg';
     }
 
     private function client(): \Illuminate\Http\Client\PendingRequest

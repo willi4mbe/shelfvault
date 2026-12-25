@@ -15,7 +15,7 @@
     <a href="{{ route('library.items.show', $item) }}" class="block focus:outline-none" aria-label="{{ __('library.actions.open_item', ['title' => $item->title]) }}">
         <div class="library-poster-frame">
             @if ($coverUrl)
-                <img src="{{ $coverUrl }}" alt="{{ $item->title }}" class="h-full w-full object-cover">
+                <img src="{{ $coverUrl }}" alt="{{ $item->title }}" class="h-full w-full object-cover" loading="lazy" decoding="async">
             @else
                 <div class="library-poster-placeholder">
                     @include('admin.icon', ['name' => match ($type) {

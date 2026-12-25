@@ -146,6 +146,28 @@ class PublicLibraryController extends Controller
         ]);
     }
 
+    public function wishlist(Request $request, LibrarySettings $librarySettings): View
+    {
+        abort_unless($this->wishlistVisible($librarySettings), 404);
+
+        $filters = $this->filters($request, $librarySettings);
+
+        return view('library.collection', [
+            'libraryName' => $librarySettings->libraryName(),
+            'navigation' => $this->navigation($librarySettings, 'wishlist'),
+            'accentTheme' => $librarySettings->accentTheme(),
+            'enabledTypes' => $this->enabledTypes($librarySettings),
+            'title' => __('library.navigation.wishlist'),
+            'routeName' => 'library.wishlist',
+            'filters' => $filters,
+            'filterOptions' => $this->filterOptions($librarySettings),
+            'items' => $this->applyFilters(Item::wishlist()->whereIn('type', $librarySettings->enabledTypeValues()), $filters)
+                ->paginate(36)
+                ->withQueryString(),
+            'loansEnabled' => false,
+        ]);
+    }
+
     public function genres(Request $request, LibrarySettings $librarySettings): View
     {
         $filters = $this->filters($request, $librarySettings, null, 'title');
@@ -196,11 +218,13 @@ class PublicLibraryController extends Controller
             abort(404);
         }
 
-        $item = $this->withActiveLoans(Item::query()->whereKey($item))->firstOrFail();
+        abort_if($item->isWished() && ! $this->wishlistVisible($librarySettings), 404);
+
+        $item = $this->withActiveLoans(Item::withWishlist()->whereKey($item))->firstOrFail();
 
         return view('library.show', [
             'libraryName' => $librarySettings->libraryName(),
-            'navigation' => $this->navigation($librarySettings, $item->type->value),
+            'navigation' => $this->navigation($librarySettings, $item->isWished() ? 'wishlist' : $item->type->value),
             'accentTheme' => $librarySettings->accentTheme(),
             'enabledTypes' => $this->enabledTypes($librarySettings),
             'item' => $item,
@@ -230,6 +254,11 @@ class PublicLibraryController extends Controller
     /**
      * Borrower names, personal notes, and locations stay hidden from guests unless the admin opts in.
      */
+    private function wishlistVisible(LibrarySettings $librarySettings): bool
+    {
+        return Auth::check() || $librarySettings->wishlistPublic();
+    }
+
     private function showPrivateDetails(LibrarySettings $librarySettings): bool
     {
         return Auth::check() || $librarySettings->guestsSeePrivateDetails();
@@ -256,20 +285,23 @@ class PublicLibraryController extends Controller
         string $defaultSort = 'recent',
     ): array
     {
-        $search = trim((string) $request->string('q'));
-        $sort = $request->string('sort')->toString();
+        // Visitors can send arrays or huge values: read plain, bounded text only.
+        $text = static fn (string $key): string => is_string($value = $request->query($key)) ? mb_substr(trim($value), 0, 120) : '';
+
+        $search = $text('q');
+        $sort = $text('sort');
         $type = $fixedType?->value;
         $favorite = $request->boolean('favorite');
-        $availability = $request->string('availability')->toString();
-        $year = $request->integer('year');
-        $genre = trim((string) $request->string('genre'));
+        $availability = $librarySettings->loansEnabled() ? $text('availability') : '';
+        $year = (int) $text('year');
+        $genre = $text('genre');
 
         if (! in_array($sort, ['recent', 'title', 'year'], true)) {
             $sort = in_array($defaultSort, ['recent', 'title', 'year'], true) ? $defaultSort : 'recent';
         }
 
         if ($fixedType === null) {
-            $requestedType = ItemType::tryFrom($request->string('type')->toString());
+            $requestedType = ItemType::tryFrom($text('type'));
 
             if ($requestedType && $librarySettings->isTypeEnabled($requestedType)) {
                 $type = $requestedType->value;
@@ -331,10 +363,13 @@ class PublicLibraryController extends Controller
                 foreach ($terms as $term) {
                     $like = '%'.mb_strtolower($term).'%';
 
-                    $subQuery->orWhereRaw('LOWER(title) like ?', [$like])
-                        ->orWhereRaw('LOWER(original_title) like ?', [$like])
-                        ->orWhereRaw('LOWER(description) like ?', [$like])
-                        ->orWhereRaw('LOWER(barcode) like ?', [$like]);
+                    // Every word must match somewhere, otherwise "star wars" also returns "star trek".
+                    $subQuery->where(function (Builder $termQuery) use ($like): void {
+                        $termQuery->whereRaw('LOWER(title) like ?', [$like])
+                            ->orWhereRaw('LOWER(original_title) like ?', [$like])
+                            ->orWhereRaw('LOWER(description) like ?', [$like])
+                            ->orWhereRaw('LOWER(barcode) like ?', [$like]);
+                    });
                 }
             });
         }
@@ -362,12 +397,12 @@ class PublicLibraryController extends Controller
             static fn (string $term): bool => ! in_array(mb_strtolower($term), ['a', 'an', 'and', 'de', 'des', 'du', 'dans', 'et', 'la', 'le', 'les', 'of', 'the', 'un', 'une'], true),
         ));
 
-        return $significantTerms !== [] ? $significantTerms : $terms;
+        return array_slice($significantTerms !== [] ? $significantTerms : $terms, 0, 8);
     }
 
     private function searchReturn(Request $request, LibrarySettings $librarySettings): string
     {
-        $return = $request->string('from')->toString();
+        $return = is_string($request->query('from')) ? $request->query('from') : '';
 
         if (in_array($return, ['favorites', 'recent'], true)) {
             return $return;
@@ -436,7 +471,7 @@ class PublicLibraryController extends Controller
         return $this->libraryItemsQuery($librarySettings)
             ->orderByDesc('created_at')
             ->orderBy('title')
-            ->limit(6)
+            ->limit(12)
             ->get();
     }
 
@@ -658,12 +693,13 @@ class PublicLibraryController extends Controller
             'active' => $activeKey === 'favorites',
         ];
 
-        $items[] = [
-            'key' => 'wishlist',
-            'href' => null,
-            'active' => false,
-            'disabled' => true,
-        ];
+        if ($this->wishlistVisible($librarySettings)) {
+            $items[] = [
+                'key' => 'wishlist',
+                'href' => route('library.wishlist'),
+                'active' => $activeKey === 'wishlist',
+            ];
+        }
 
         return $items;
     }
