@@ -244,6 +244,8 @@ return [
         'features' => [
             'loans_title' => 'Activer les prêts',
             'loans_help' => 'Affiche l’onglet Prêts et autorise la création et le retour des prêts.',
+            'shelf_title' => 'Activer la vue étagère',
+            'shelf_help' => 'Ajoute un bouton dans la bibliothèque pour faire défiler les jaquettes une par une. Désactivée, seule la grille s’affiche.',
         ],
         'visibility' => [
             'label' => 'Visibilité de la bibliothèque',

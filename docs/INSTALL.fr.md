@@ -31,12 +31,12 @@ Il faut :
 Les étapes :
 
 1. Téléchargez `ShelfVault-….zip` sur la [page des versions](https://github.com/willi4mbe/shelfvault/releases). Ne prenez pas « Source code » : il n'est pas prêt à installer.
-2. Extrayez-le dans son propre dossier, par exemple `~/shelfvault`.
-3. Faites pointer votre domaine ou sous-domaine vers `~/shelfvault/public`.
+2. Extrayez-le dans votre dossier personnel. Il crée un dossier `ShelfVault`.
+3. Faites pointer votre domaine ou sous-domaine vers `~/ShelfVault/public`.
 4. Activez le HTTPS pour ce domaine. Dans cPanel, utilisez Let's Encrypt ou AutoSSL.
 5. Ouvrez `https://votre-domaine/install.php` et suivez les étapes.
 
-Si l'hébergeur impose `public_html`, extrayez tout dedans. Le fichier `.htaccess` bloque alors les dossiers privés. Il faut pour cela Apache ou LiteSpeed ; avec Nginx, faites toujours pointer le site vers `public`.
+Si l'hébergeur impose `public_html`, déplacez-y tout le contenu du dossier `ShelfVault`, fichiers cachés compris. Le fichier `.htaccess` bloque alors les dossiers privés. Il faut pour cela Apache ou LiteSpeed ; avec Nginx, faites toujours pointer le site vers `public`.
 
 L'installateur se verrouille tout seul à la fin.
 
@@ -74,7 +74,7 @@ docker compose pull && docker compose up -d
 **Hébergement web, depuis la beta.7 ou plus ancien** : faites cette mise à jour à la main, une seule fois. L'ancien outil pouvait supprimer des fichiers étrangers à ShelfVault.
 
 1. Exportez la base avec phpMyAdmin et copiez tout le dossier.
-2. Extrayez le nouveau ZIP par-dessus les fichiers. Il ne contient ni votre `.env`, ni vos jaquettes.
+2. Extrayez le nouveau ZIP ailleurs, puis copiez tout le contenu de son dossier `ShelfVault` par-dessus les fichiers, fichiers cachés compris. Il ne contient ni votre `.env`, ni vos jaquettes.
 3. Supprimez les fichiers `.php` de `bootstrap/cache` et de `storage/framework/views`.
 4. Vérifiez que le site utilise toujours PHP 8.3 ou plus récent : remplacer `.htaccess` peut effacer ce réglage.
 

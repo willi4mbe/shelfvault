@@ -13,6 +13,8 @@ class LibrarySettings
 
     public const LOANS_ENABLED_KEY = 'loans_enabled';
 
+    public const SHELF_VIEW_ENABLED_KEY = 'shelf_view_enabled';
+
     public const ACCENT_COLOR_KEY = 'accent_color';
 
     public const LOCATIONS_ENABLED_KEY = 'locations_enabled';
@@ -73,6 +75,16 @@ class LibrarySettings
     public function setLoansEnabled(bool $enabled): void
     {
         $this->settings->set(self::SERVICE, self::LOANS_ENABLED_KEY, $enabled ? '1' : '0', false);
+    }
+
+    public function shelfViewEnabled(): bool
+    {
+        return $this->booleanValue($this->settings->get(self::SERVICE, self::SHELF_VIEW_ENABLED_KEY, '1'), true);
+    }
+
+    public function setShelfViewEnabled(bool $enabled): void
+    {
+        $this->settings->set(self::SERVICE, self::SHELF_VIEW_ENABLED_KEY, $enabled ? '1' : '0', false);
     }
 
     public function accentColor(): string

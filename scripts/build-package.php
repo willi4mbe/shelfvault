@@ -134,9 +134,10 @@ $stageIterator = new RecursiveIteratorIterator(
     RecursiveIteratorIterator::SELF_FIRST,
 );
 
+// The beta.8 updater only works when the archive holds a single folder: keep this layout.
 foreach ($stageIterator as $fileInfo) {
     $source = $fileInfo->getPathname();
-    $relative = str_replace('\\', '/', substr($source, strlen($stage) + 1));
+    $relative = 'ShelfVault/'.str_replace('\\', '/', substr($source, strlen($stage) + 1));
 
     if ($fileInfo->isDir()) {
         $directory = rtrim($relative, '/').'/';

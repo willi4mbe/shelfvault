@@ -33,6 +33,11 @@
         @case('grid')
             <rect x="4" y="4" width="6.5" height="7" rx="1"></rect><rect x="13.5" y="4" width="6.5" height="7" rx="1"></rect><rect x="4" y="13.5" width="6.5" height="7" rx="1"></rect><rect x="13.5" y="13.5" width="6.5" height="7" rx="1"></rect>
             @break
+        @case('sliders')
+            <path d="M4 8h9M17 8h3M4 16h3M11 16h9"></path>
+            <circle cx="15" cy="8" r="2"></circle>
+            <circle cx="9" cy="16" r="2"></circle>
+            @break
         @case('shelf')
             <path d="M3 20h18"></path><path d="M5 5h3v15H5zM8 8h3v12H8zM14.5 6.5l2.9-.8L21 20h-3z"></path>
             @break

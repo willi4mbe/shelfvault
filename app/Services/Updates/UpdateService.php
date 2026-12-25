@@ -234,7 +234,7 @@ final class UpdateService
 
         File::ensureDirectoryExists($extractDirectory);
 
-        $zip = new ZipArchive();
+        $zip = new ZipArchive;
 
         if ($zip->open($archivePath) !== true) {
             throw new RuntimeException('Update archive could not be opened.');
@@ -440,37 +440,31 @@ final class UpdateService
         app(ConsoleKernel::class)->call('up', ['--no-interaction' => true]);
     }
 
+    /**
+     * The vendor folder is gone while this runs, so no new class can be loaded: use plain PHP
+     * functions here, not File::files() or File::directories().
+     */
     private function copyReplaceableContents(string $sourceRoot, string $targetRoot, string $relative = ''): void
     {
         File::ensureDirectoryExists($targetRoot);
 
-        foreach (File::directories($sourceRoot) as $directory) {
-            $childRelative = ltrim($relative.'/'.basename($directory), '/');
+        foreach (scandir($sourceRoot) ?: [] as $name) {
+            $childRelative = ltrim($relative.'/'.$name, '/');
 
-            if ($this->isPreservedPath($childRelative)) {
+            if ($name === '.' || $name === '..' || $this->isPreservedPath($childRelative)) {
                 continue;
             }
 
-            $this->copyReplaceableContents($directory, $targetRoot.'/'.basename($directory), $childRelative);
-        }
+            $source = $sourceRoot.'/'.$name;
+            $target = $targetRoot.'/'.$name;
 
-        foreach (File::files($sourceRoot, true) as $file) {
-            $childRelative = ltrim($relative.'/'.$file->getFilename(), '/');
-
-            if ($this->isPreservedPath($childRelative)) {
-                continue;
+            if (is_dir($source)) {
+                $this->copyReplaceableContents($source, $target, $childRelative);
+            } elseif ($name === '.htaccess' && is_file($target)) {
+                File::put($target, $this->mergeHtaccess((string) File::get($source), (string) File::get($target)));
+            } elseif (! File::copy($source, $target)) {
+                throw new RuntimeException('Could not replace '.$childRelative.'.');
             }
-
-            File::ensureDirectoryExists(dirname($targetRoot.'/'.$file->getFilename()));
-            $target = $targetRoot.'/'.$file->getFilename();
-
-            if ($file->getFilename() === '.htaccess' && is_file($target)) {
-                File::put($target, $this->mergeHtaccess((string) File::get($file->getPathname()), (string) File::get($target)));
-
-                continue;
-            }
-
-            File::copy($file->getPathname(), $target);
         }
     }
 
@@ -546,7 +540,7 @@ final class UpdateService
             return false;
         }
 
-        return (parse_url($url, PHP_URL_SCHEME) === 'https');
+        return parse_url($url, PHP_URL_SCHEME) === 'https';
     }
 
     /**
