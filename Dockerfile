@@ -18,7 +18,7 @@ COPY . .
 RUN composer dump-autoload --no-dev --optimize --no-scripts
 
 # Application
-FROM php:8.4-apache-bookworm
+FROM php:8.6-apache-bookworm
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libzip-dev \
     && docker-php-ext-install -j"$(nproc)" opcache pdo_mysql zip \
