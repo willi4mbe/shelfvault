@@ -7,6 +7,7 @@ use App\Services\Installer\InstallationState;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -47,6 +48,9 @@ class AdminAuthController extends Controller
         $data = $request->validate([
             'identifier' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string'],
+        ], [], [
+            'identifier' => __('admin.auth.identifier_label'),
+            'password' => __('admin.auth.password_label'),
         ]);
 
         $limits = $this->loginLimits($request, $data['identifier']);
@@ -57,7 +61,10 @@ class AdminAuthController extends Controller
             ->orWhere('email', $data['identifier'])
             ->first();
 
-        if (! $user || ! Hash::check($data['password'], $user->password)) {
+        // Always hash once, so the response time does not reveal which logins exist.
+        $passwordMatches = Hash::check($data['password'], $user?->password ?? $this->dummyHash());
+
+        if (! $user || ! $passwordMatches) {
             foreach (array_keys($limits) as $key) {
                 RateLimiter::hit($key, self::DECAY_SECONDS);
             }
@@ -71,7 +78,7 @@ class AdminAuthController extends Controller
             RateLimiter::clear($key);
         }
 
-        Auth::login($user);
+        Auth::login($user, $request->boolean('remember'));
         $request->session()->regenerate();
         $request->session()->regenerateToken();
 
@@ -92,6 +99,11 @@ class AdminAuthController extends Controller
         $request->session()->regenerateToken();
 
         return redirect()->route('login');
+    }
+
+    private function dummyHash(): string
+    {
+        return Cache::rememberForever('shelfvault.login.dummy_hash.'.config('hashing.bcrypt.rounds'), fn (): string => Hash::make(Str::random(40)));
     }
 
     /**

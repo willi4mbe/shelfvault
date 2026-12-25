@@ -586,12 +586,12 @@ class AdminCollectionTest extends TestCase
         $this->actingAs(User::query()->first())
             ->get('/admin/collection/create')
             ->assertOk()
-            ->assertSee(__('admin.collection.metadata.title_search'))
+            ->assertSee(__('admin.collection.metadata.find_item'))
             ->assertSee(__('admin.collection.metadata.search_by_title_help'))
             ->assertSee(__('admin.collection.lookup.search'))
             ->assertSee(__('admin.collection.metadata.physical_fields_manual'))
             ->assertSeeInOrder([
-                __('admin.collection.metadata.title_search'),
+                __('admin.collection.metadata.find_item'),
                 __('admin.collection.fields.cover_image'),
                 __('admin.collection.detail.sections.main'),
                 __('admin.collection.detail.sections.physical'),
@@ -599,21 +599,17 @@ class AdminCollectionTest extends TestCase
                 __('admin.collection.detail.sections.notes'),
             ])
             ->assertSeeInOrder([
+                __('admin.collection.fields.barcode'),
                 __('admin.collection.fields.title'),
                 __('admin.collection.fields.original_title'),
                 __('admin.collection.fields.release_year'),
-                __('admin.collection.fields.barcode'),
             ])
             ->assertSee('type="button"', false)
             ->assertSee('@click="searchTitle()"', false)
+            ->assertSee('@click="openScanner()"', false)
             ->assertSee('name="external_tmdb_id"', false)
             ->assertSee('name="external_igdb_id"', false)
             ->assertDontSee('@click="searchBarcode({ force: true })"', false)
-            ->assertDontSee('@click="openScanner()"', false)
-            ->assertDontSee(__('admin.collection.scanner.scan'))
-            ->assertDontSee(__('admin.collection.lookup.search_by_barcode'))
-            ->assertDontSee(__('admin.collection.metadata.barcode_source_unavailable'))
-            ->assertDontSee(__('admin.collection.scanner.manual_entry_available'))
             ->assertDontSee(__('admin.collection.metadata.search_title'))
             ->assertDontSee('admin-media-lookup-panel')
             ->assertDontSee('admin-media-scanner-panel')
@@ -622,30 +618,26 @@ class AdminCollectionTest extends TestCase
         $this->actingAs(User::query()->first())
             ->get("/admin/collection/{$item->id}/edit")
             ->assertOk()
-            ->assertSee(__('admin.collection.metadata.title_search'))
+            ->assertSee(__('admin.collection.metadata.find_item'))
             ->assertSee(__('admin.collection.metadata.search_by_title_help'))
             ->assertSee(__('admin.collection.lookup.search'))
             ->assertSee(__('admin.collection.metadata.physical_fields_manual'))
             ->assertSeeInOrder([
-                __('admin.collection.metadata.title_search'),
+                __('admin.collection.metadata.find_item'),
                 __('admin.collection.fields.cover_image'),
             ])
             ->assertSeeInOrder([
+                __('admin.collection.fields.barcode'),
                 __('admin.collection.fields.title'),
                 __('admin.collection.fields.original_title'),
                 __('admin.collection.fields.release_year'),
-                __('admin.collection.fields.barcode'),
             ])
             ->assertSee('type="button"', false)
             ->assertSee('@click="searchTitle()"', false)
+            ->assertSee('@click="openScanner()"', false)
             ->assertSee('name="external_tmdb_id"', false)
             ->assertSee('name="external_igdb_id"', false)
             ->assertDontSee('@click="searchBarcode({ force: true })"', false)
-            ->assertDontSee('@click="openScanner()"', false)
-            ->assertDontSee(__('admin.collection.scanner.scan'))
-            ->assertDontSee(__('admin.collection.lookup.search_by_barcode'))
-            ->assertDontSee(__('admin.collection.metadata.barcode_source_unavailable'))
-            ->assertDontSee(__('admin.collection.scanner.manual_entry_available'))
             ->assertDontSee('admin-media-lookup-panel')
             ->assertDontSee('admin-media-scanner-panel')
             ->assertDontSee(__('admin.collection.metadata.search_title'));
@@ -659,13 +651,10 @@ class AdminCollectionTest extends TestCase
         $this->actingAs(User::query()->first())
             ->get('/admin/collection/create')
             ->assertOk()
-            ->assertSee(__('admin.collection.metadata.title_search'))
+            ->assertSee(__('admin.collection.metadata.find_item'))
             ->assertSee(__('admin.collection.metadata.search_by_title_help'))
             ->assertSee(__('admin.collection.lookup.search'))
             ->assertSee(__('admin.collection.fields.barcode'))
-            ->assertDontSee(__('admin.collection.scanner.scan'))
-            ->assertDontSee(__('admin.collection.lookup.search_by_barcode'))
-            ->assertDontSee(__('admin.collection.metadata.barcode_source_unavailable'))
             ->assertDontSee(__('admin.collection.metadata.search_title'));
     }
 
@@ -1226,21 +1215,14 @@ class AdminCollectionTest extends TestCase
             ->assertSee('Choisissez un type')
             ->assertSee('Jaquette')
             ->assertSee('JPG, PNG ou WEBP — max. 4 Mo.')
-            ->assertSee('Recherche de métadonnées')
+            ->assertSee('Trouver un objet')
             ->assertSee('Recherchez par titre pour les films, séries TV, jeux vidéo et jeux de société quand leurs fournisseurs sont configurés.')
             ->assertSee('Champs physiques à compléter manuellement.')
             ->assertSee('Rechercher')
             ->assertDontSee('Rechercher sur TMDb')
-            ->assertDontSee('Rechercher par code-barres')
-            ->assertDontSee('Scanner un code-barres')
-            ->assertDontSee('Saisie manuelle disponible')
-            ->assertDontSee('Placez le code-barres dans le cadre.')
             ->assertDontSee('Supprime la jaquette stockée et vide le champ de jaquette.')
             ->assertSee('Séparez les valeurs par des virgules')
-            ->assertDontSee('AJOUTER UN OBJET')
-            ->assertDontSee('Wishlist')
-            ->assertDontSee('wanted')
-            ->assertDontSee('Wanted');
+            ->assertDontSee('AJOUTER UN OBJET');
     }
 
     public function test_collection_create_page_exposes_primary_actions_at_the_top(): void
@@ -1253,16 +1235,12 @@ class AdminCollectionTest extends TestCase
             ->assertSee('Choose a type')
             ->assertSee('Cover')
             ->assertSee('JPG, PNG or WEBP - max. 4 MB.')
-            ->assertSee('Metadata search')
+            ->assertSee('Find an item')
             ->assertSee('Search by title for films, TV series, video games, and board games when their providers are configured.')
             ->assertSee('Physical details to complete manually.')
             ->assertSee('Search')
             ->assertDontSee('Search on TMDb')
-            ->assertDontSee('Search by barcode')
-            ->assertDontSee('Manual entry available')
             ->assertDontSee('Delete the stored cover and clear the cover field.')
-            ->assertDontSee('Wishlist')
-            ->assertDontSee('wanted')
             ->assertDontSee('ADD ITEM');
     }
 
@@ -1278,13 +1256,10 @@ class AdminCollectionTest extends TestCase
             ->assertSee('Cancel')
             ->assertSee('Film')
             ->assertSee('Remove cover')
-            ->assertSee('Metadata search')
+            ->assertSee('Find an item')
             ->assertSee('Search by title for films, TV series, video games, and board games when their providers are configured.')
             ->assertSee('Search')
             ->assertDontSee('Search on TMDb')
-            ->assertDontSee('Search by barcode')
-            ->assertDontSee('Wishlist')
-            ->assertDontSee('wanted')
             ->assertDontSee('EDIT ITEM');
     }
 

@@ -79,7 +79,7 @@ class AdminAuthTest extends TestCase
         $this->get('/admin/login')
             ->assertOk()
             ->assertSee('Connexion admin ShelfVault')
-            ->assertSee('Login ou email')
+            ->assertSee('Identifiant ou e-mail')
             ->assertSee('Accueil');
     }
 
@@ -150,7 +150,6 @@ class AdminAuthTest extends TestCase
             ->assertDontSee('Bientôt')
             ->assertDontSee('Déplacer le bloc')
             ->assertDontSee('Réduire le bloc')
-            ->assertDontSee('Liste de souhaits')
             ->assertDontSee('Gérez votre bibliothèque physique depuis un espace privé.')
             ->assertDontSee('Espace privé de pilotage de la collection.')
             ->assertSee('Se déconnecter');
@@ -174,7 +173,6 @@ class AdminAuthTest extends TestCase
             ->assertDontSee('Soon')
             ->assertDontSee('Move block')
             ->assertDontSee('Collapse block')
-            ->assertDontSee('Wishlist')
             ->assertDontSee('Manage your physical library from a private workspace.')
             ->assertDontSee('Private control room for the collection.')
             ->assertSee('Log out');
@@ -198,7 +196,6 @@ class AdminAuthTest extends TestCase
             ->assertDontSee('Bientôt')
             ->assertDontSee('Déplacer le bloc')
             ->assertDontSee('Réduire le bloc')
-            ->assertDontSee('Liste de souhaits')
             ->assertDontSee('Gérez votre bibliothèque physique depuis un espace privé.')
             ->assertDontSee('Espace privé de pilotage de la collection.')
             ->assertSee('Se déconnecter');
@@ -213,7 +210,7 @@ class AdminAuthTest extends TestCase
 
         $this->post('/admin/login', ['identifier' => 'ADMIN', 'password' => 'correct-horse-battery'])
             ->assertSessionHasErrors('identifier');
-        $this->assertStringContainsString('Too many', session('errors')->first('identifier'));
+        $this->assertStringContainsString('Trop de tentatives', session('errors')->first('identifier'));
         $this->assertGuest();
 
         $this->travel(61)->seconds();

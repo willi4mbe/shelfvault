@@ -1,7 +1,10 @@
 <?php
 
+// The VERSION file ships with every release: a value kept in .env would go stale after an update.
+$version = trim((string) @file_get_contents(base_path('VERSION')));
+
 return [
-    'version' => env('SHELFVAULT_VERSION', '0.1.0-beta.7'),
+    'version' => $version !== '' ? $version : '0.1.0-dev',
 
     'installer' => [
         'lock_path' => env('SHELFVAULT_INSTALLED_LOCK', storage_path('app/shelfvault/installed.lock')),

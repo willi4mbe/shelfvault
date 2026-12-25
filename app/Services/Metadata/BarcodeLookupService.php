@@ -3,9 +3,7 @@
 namespace App\Services\Metadata;
 
 use App\Services\Metadata\Contracts\BarcodeLookupProvider;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Throwable;
 
 class BarcodeLookupService
@@ -95,32 +93,14 @@ class BarcodeLookupService
         }
 
         try {
-            $response = Http::accept('image/*')
-                ->timeout((int) config('barcode.cover_timeout', 8))
-                ->get($data['cover_url']);
+            $path = app(CoverStore::class)->import($data['cover_url'], 'lookup', $barcode);
 
-            if (! $response->successful()) {
-                return new BarcodeLookupResult(
-                    $result->status,
-                    $result->message,
-                    $data,
-                    $result->source ?? class_basename($providerClass),
-                    $result->statusCode,
-                );
+            if ($path !== null) {
+                $data['cover_path'] = $path;
+                $data['cover_url'] = Storage::disk('public')->url($path);
+            } else {
+                unset($data['cover_url']);
             }
-
-            $contentType = (string) $response->header('Content-Type', '');
-            $extension = $this->extensionForContentType($contentType, $data['cover_url']);
-            $path = sprintf(
-                'covers/lookup-%s-%s.%s',
-                Str::slug($barcode),
-                Str::lower(Str::random(8)),
-                $extension,
-            );
-
-            Storage::disk('public')->put($path, $response->body());
-            $data['cover_path'] = $path;
-            $data['cover_url'] = Storage::disk('public')->url($path);
         } catch (Throwable) {
             // Ignore remote cover import failures. Metadata lookup still succeeds.
             unset($data['cover_url']);
@@ -133,25 +113,5 @@ class BarcodeLookupService
             $result->source ?? class_basename($providerClass),
             $result->statusCode,
         );
-    }
-
-    private function extensionForContentType(string $contentType, string $url): string
-    {
-        $normalized = strtolower(trim(strtok($contentType, ';') ?: ''));
-
-        return match ($normalized) {
-            'image/jpeg', 'image/jpg' => 'jpg',
-            'image/png' => 'png',
-            'image/webp' => 'webp',
-            default => $this->extensionFromUrl($url),
-        };
-    }
-
-    private function extensionFromUrl(string $url): string
-    {
-        $path = (string) parse_url($url, PHP_URL_PATH);
-        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-
-        return in_array($extension, ['jpg', 'jpeg', 'png', 'webp'], true) ? $extension : 'jpg';
     }
 }

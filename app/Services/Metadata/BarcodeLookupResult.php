@@ -57,6 +57,11 @@ class BarcodeLookupResult
         return new self('error', __('admin.collection.metadata.barcode_service_error'), [], null, 502);
     }
 
+    public static function quota(): self
+    {
+        return new self('error', __('admin.collection.metadata.barcode_quota'), [], null, 429);
+    }
+
     public static function invalid(string $message): self
     {
         return new self('invalid', $message, [], null, 422);

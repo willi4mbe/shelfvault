@@ -4,6 +4,7 @@ namespace App\Services\Updates;
 
 use App\Services\Backups\BackupService;
 use Illuminate\Contracts\Console\Kernel as ConsoleKernel;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -36,6 +37,37 @@ final class UpdateService
      */
     public function install(?array $storedCheck = null): array
     {
+        // A double click must not run two updates over the same files.
+        $lock = Cache::store('file')->lock('shelfvault-update', 1800);
+
+        if (! $lock->get()) {
+            throw new RuntimeException('Another update is already running.');
+        }
+
+        try {
+            return $this->performInstall($storedCheck);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $storedCheck
+     * @return array<string, mixed>
+     */
+    private function performInstall(?array $storedCheck): array
+    {
+        // A host timeout between deleting and copying files would skip the rollback.
+        ignore_user_abort(true);
+
+        if (function_exists('set_time_limit')) {
+            @set_time_limit(0);
+        }
+
+        if ($this->installationMode() === 'docker') {
+            throw new RuntimeException('Docker installations are updated by pulling a new image.');
+        }
+
         $check = ReleaseCheckResult::fromArray($storedCheck);
 
         if (! $check?->updateAvailable() || ! $check->release instanceof ReleaseInfo) {
@@ -70,7 +102,7 @@ final class UpdateService
             $this->assertPackageDoesNotShipSecrets($packageRoot);
 
             $this->enterMaintenanceMode();
-            $this->snapshotCurrentApplication($rollbackDirectory);
+            $this->snapshotCurrentApplication($packageRoot, $rollbackDirectory);
 
             try {
                 $this->replaceApplicationFiles($packageRoot);
@@ -81,7 +113,7 @@ final class UpdateService
 
                 $this->runPostUpdateCommands($release);
             } catch (Throwable $exception) {
-                $this->restoreRollback($rollbackDirectory);
+                $this->restoreRollback($packageRoot, $rollbackDirectory);
 
                 throw $exception;
             } finally {
@@ -95,6 +127,7 @@ final class UpdateService
             ];
 
             $this->logStatus('installed', $result);
+            $this->pruneOldWorkDirectories($workDirectory);
 
             return $result;
         } catch (Throwable $exception) {
@@ -138,7 +171,9 @@ final class UpdateService
             'backup_required' => (bool) config('shelfvault.updates.backup_required', true),
             'auto_update_enabled' => false,
             'can_prepare' => $check?->updateAvailable() ?? false,
-            'can_install' => ($check?->updateAvailable() ?? false)
+            // A container is replaced by a newer image: files changed inside it would be lost.
+            'can_install' => $installationMode !== 'docker'
+                && ($check?->updateAvailable() ?? false)
                 && ($release?->zipUrl ?? '') !== ''
                 && ($release?->sha256 ?? '') !== '',
             'zip_url' => $release?->zipUrl,
@@ -257,27 +292,81 @@ final class UpdateService
         }
     }
 
-    private function snapshotCurrentApplication(string $rollbackDirectory): void
+    private function snapshotCurrentApplication(string $packageRoot, string $rollbackDirectory): void
     {
         File::ensureDirectoryExists($rollbackDirectory);
 
-        $this->copyReplaceableContents($this->appRoot(), $rollbackDirectory);
+        foreach ($this->shippedEntries($packageRoot) as $entry) {
+            $this->copyEntry($this->appRoot().'/'.$entry, $rollbackDirectory.'/'.$entry);
+        }
     }
 
     private function replaceApplicationFiles(string $packageRoot): void
     {
-        $this->deleteReplaceableContents($this->appRoot());
+        $this->deleteShippedDirectories($packageRoot);
         $this->copyReplaceableContents($packageRoot, $this->appRoot());
     }
 
-    private function restoreRollback(string $rollbackDirectory): void
+    private function restoreRollback(string $packageRoot, string $rollbackDirectory): void
     {
         if (! is_dir($rollbackDirectory)) {
             return;
         }
 
-        $this->deleteReplaceableContents($this->appRoot());
-        $this->copyReplaceableContents($rollbackDirectory, $this->appRoot(), preserve: false);
+        $this->deleteShippedDirectories($packageRoot);
+
+        foreach ($this->shippedEntries($packageRoot) as $entry) {
+            // Files that only exist in the failed release must not stay behind.
+            if (is_file($this->appRoot().'/'.$entry)) {
+                File::delete($this->appRoot().'/'.$entry);
+            }
+
+            $this->copyEntry($rollbackDirectory.'/'.$entry, $this->appRoot().'/'.$entry);
+        }
+    }
+
+    /**
+     * Top-level entries owned by ShelfVault, as listed by the package itself. Anything else in
+     * the folder (another site, host files, user files) is never read, moved or deleted.
+     *
+     * @return list<string>
+     */
+    private function shippedEntries(string $packageRoot): array
+    {
+        $entries = [];
+
+        foreach (['', 'public'] as $parent) {
+            foreach (scandir($packageRoot.($parent === '' ? '' : '/'.$parent)) ?: [] as $name) {
+                $entry = ltrim($parent.'/'.$name, '/');
+
+                if ($name === '.' || $name === '..' || $entry === 'public' || $this->isPreservedPath($entry)) {
+                    continue;
+                }
+
+                $entries[] = $entry;
+            }
+        }
+
+        return $entries;
+    }
+
+    private function deleteShippedDirectories(string $packageRoot): void
+    {
+        foreach ($this->shippedEntries($packageRoot) as $entry) {
+            if (is_dir($packageRoot.'/'.$entry) && is_dir($this->appRoot().'/'.$entry)) {
+                File::deleteDirectory($this->appRoot().'/'.$entry);
+            }
+        }
+    }
+
+    private function copyEntry(string $source, string $target): void
+    {
+        if (is_dir($source)) {
+            File::copyDirectory($source, $target);
+        } elseif (is_file($source)) {
+            File::ensureDirectoryExists(dirname($target));
+            File::copy($source, $target);
+        }
     }
 
     private function runPostUpdateCommands(ReleaseInfo $release): void
@@ -351,52 +440,24 @@ final class UpdateService
         app(ConsoleKernel::class)->call('up', ['--no-interaction' => true]);
     }
 
-    private function deleteReplaceableContents(string $root, string $relative = ''): void
-    {
-        foreach (File::directories($root) as $directory) {
-            $childRelative = ltrim($relative.'/'.basename($directory), '/');
-
-            if ($this->isPreservedPath($childRelative)) {
-                continue;
-            }
-
-            if ($this->hasPreservedChildren($childRelative)) {
-                $this->deleteReplaceableContents($directory, $childRelative);
-
-                continue;
-            }
-
-            File::deleteDirectory($directory);
-        }
-
-        // Hidden files (.user.ini, .htpasswd...) may belong to the host or the user: never delete them.
-        foreach (File::files($root) as $file) {
-            $childRelative = ltrim($relative.'/'.$file->getFilename(), '/');
-
-            if (! $this->isPreservedPath($childRelative)) {
-                File::delete($file->getPathname());
-            }
-        }
-    }
-
-    private function copyReplaceableContents(string $sourceRoot, string $targetRoot, string $relative = '', bool $preserve = true): void
+    private function copyReplaceableContents(string $sourceRoot, string $targetRoot, string $relative = ''): void
     {
         File::ensureDirectoryExists($targetRoot);
 
         foreach (File::directories($sourceRoot) as $directory) {
             $childRelative = ltrim($relative.'/'.basename($directory), '/');
 
-            if ($preserve && $this->isPreservedPath($childRelative)) {
+            if ($this->isPreservedPath($childRelative)) {
                 continue;
             }
 
-            $this->copyReplaceableContents($directory, $targetRoot.'/'.basename($directory), $childRelative, $preserve);
+            $this->copyReplaceableContents($directory, $targetRoot.'/'.basename($directory), $childRelative);
         }
 
         foreach (File::files($sourceRoot, true) as $file) {
             $childRelative = ltrim($relative.'/'.$file->getFilename(), '/');
 
-            if ($preserve && $this->isPreservedPath($childRelative)) {
+            if ($this->isPreservedPath($childRelative)) {
                 continue;
             }
 
@@ -414,14 +475,29 @@ final class UpdateService
     }
 
     /**
-     * cPanel stores the selected PHP version in a generated .htaccess block. Dropping it
-     * could switch the site to an older PHP version, so carry it over to the new file.
+     * Hosts store the selected PHP version in .htaccess, either in a cPanel-generated block or as
+     * bare handler lines. Dropping it could switch the site to an older PHP version, so carry it
+     * over, together with anything the owner put between "# BEGIN Custom" and "# END Custom".
      */
     private function mergeHtaccess(string $new, string $current): string
     {
-        preg_match_all('/^# php -- BEGIN cPanel-generated handler.*?^# php -- END cPanel-generated handler[^\r\n]*/ms', $current, $matches);
+        $blockPattern = '/^# php -- BEGIN cPanel-generated handler.*?^# php -- END cPanel-generated handler[^\r\n]*/ms';
+        $customPattern = '/^# BEGIN Custom\b.*?^# END Custom\b[^\r\n]*/ms';
 
-        foreach ($matches[0] as $block) {
+        preg_match_all($customPattern, $current, $custom);
+        preg_match_all($blockPattern, $current, $generated);
+
+        $rest = (string) preg_replace([$customPattern, $blockPattern], '', $current);
+        preg_match_all('/^[ \t]*(?:AddHandler|SetHandler|AddType|suPHP_ConfigPath)\b[^\r\n]*(?:php|suPHP)[^\r\n]*/mi', $rest, $handlers);
+
+        // Custom rules, such as an HTTPS redirect, must run before the application rewrites.
+        foreach (array_reverse([...$custom[0], ...array_map('trim', $handlers[0])]) as $block) {
+            if (! str_contains($new, $block)) {
+                $new = $block."\n\n".ltrim($new);
+            }
+        }
+
+        foreach ($generated[0] as $block) {
             if (! str_contains($new, $block)) {
                 $new = rtrim($new)."\n\n".$block."\n";
             }
@@ -441,16 +517,22 @@ final class UpdateService
             || str_starts_with($relative, 'public/storage/');
     }
 
-    private function hasPreservedChildren(string $relative): bool
-    {
-        $relative = trim(str_replace('\\', '/', $relative), '/');
-
-        return $relative === 'public';
-    }
-
     private function appRoot(): string
     {
         return rtrim((string) config('shelfvault.updates.app_root', base_path()), '/');
+    }
+
+    /** Each update keeps an archive and a rollback copy: only the latest one is worth the space. */
+    private function pruneOldWorkDirectories(string $current): void
+    {
+        foreach (File::directories($this->updatesDirectory()) as $directory) {
+            if ($directory !== $current && preg_match('/^\d{8}-\d{6}-/', basename($directory)) === 1) {
+                File::deleteDirectory($directory);
+            }
+        }
+
+        File::deleteDirectory($current.'/extract');
+        File::delete($current.'/release.zip');
     }
 
     private function updatesDirectory(): string

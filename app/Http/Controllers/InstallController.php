@@ -81,9 +81,10 @@ class InstallController extends Controller
     public function publicStorage(string $path)
     {
         abort_if(str_contains($path, '..'), 404);
-        abort_unless(Storage::disk('public')->exists($path), 404);
+        abort_unless(Storage::disk('public')->fileExists($path), 404);
+        abort_unless(in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), ['jpg', 'jpeg', 'png', 'webp', 'gif'], true), 404);
 
-        return Storage::disk('public')->response($path);
+        return Storage::disk('public')->response($path, null, ['X-Content-Type-Options' => 'nosniff']);
     }
 
     private function abortUnlessLocalPreview(): void

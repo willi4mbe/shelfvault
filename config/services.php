@@ -35,6 +35,10 @@ return [
         ],
     ],
 
+    'ean_search' => [
+        'token' => env('EAN_SEARCH_TOKEN'),
+    ],
+
     'tmdb' => [
         'api_key' => env('TMDB_API_KEY'),
         'bearer_token' => env('TMDB_BEARER_TOKEN'),

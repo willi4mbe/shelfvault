@@ -35,7 +35,7 @@
             __('library.detail.edition') => $item->edition,
             __('library.detail.region') => $item->region,
             __('library.detail.location') => $locationValue,
-            __('library.detail.acquired_at') => $item->acquired_at?->format('Y-m-d'),
+            __('library.detail.acquired_at') => $item->acquired_at?->isoFormat('LL'),
         ], fn ($value) => filled($value));
         $metadataFacts = array_filter([
             __('library.detail.runtime_label') => $item->runtime_minutes ? __('library.detail.runtime', ['minutes' => $item->runtime_minutes]) : null,
@@ -66,6 +66,9 @@
 
     <div class="space-y-10">
         <section class="library-detail-hero">
+            @if ($coverUrl)
+                <img src="{{ $coverUrl }}" alt="" class="library-detail-backdrop" aria-hidden="true">
+            @endif
             <div class="library-detail-cover">
                 @if ($coverUrl)
                     <img src="{{ $coverUrl }}" alt="{{ $item->title }}" class="h-full w-full object-cover">
@@ -83,6 +86,9 @@
                 </a>
                 <div class="mt-5 flex flex-wrap items-center gap-2">
                     <span class="library-type-badge-static">{{ __('library.types.'.$item->type->value) }}</span>
+                    @if ($item->isWished())
+                        <span class="library-type-badge-static">{{ __('library.navigation.wishlist') }}</span>
+                    @endif
                     @if ($item->is_favorite)
                         <span class="library-type-badge-static">{{ __('library.badges.favorite') }}</span>
                     @endif

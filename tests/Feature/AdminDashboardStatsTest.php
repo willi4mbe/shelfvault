@@ -110,7 +110,6 @@ class AdminDashboardStatsTest extends TestCase
                     && (int) $statsByKey->get('board_games')['value'] === 2
                     && (int) $statsByKey->get('loans')['value'] === 1
                     && (int) $statsByKey->get('recent_additions')['value'] === 5;
-            })
-            ->assertDontSee('Wishlist');
+            });
     }
 }

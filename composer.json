@@ -2,6 +2,7 @@
     "$schema": "https://getcomposer.org/schema.json",
     "name": "shelfvault/shelfvault",
     "type": "project",
+    "license": "AGPL-3.0-only",
     "description": "Self-hosted media library for movies, TV shows, video games, and board games.",
     "keywords": ["shelfvault", "laravel", "self-hosted", "media-library", "movies", "tv-shows", "video-games", "board-games"],
     "require": {
