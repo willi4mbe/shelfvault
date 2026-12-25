@@ -244,6 +244,8 @@ return [
         'features' => [
             'loans_title' => 'Enable loans',
             'loans_help' => 'Show the Loans tab and allow loan creation and returns.',
+            'shelf_title' => 'Enable the shelf view',
+            'shelf_help' => 'Adds a button in the library to slide through covers one by one. Turned off, only the cover grid is shown.',
         ],
         'visibility' => [
             'label' => 'Library visibility',

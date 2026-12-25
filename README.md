@@ -32,13 +32,13 @@ Do I already own this film? Who borrowed that game? ShelfVault answers from your
 <table>
   <tr>
     <td width="25%"><img src="docs/images/phone-covers.jpg" alt="Grid of film covers on a phone"></td>
-    <td width="25%"><img src="docs/images/phone-shelf.jpg" alt="Shelf view with one case taken out"></td>
+    <td width="25%"><img src="docs/images/phone-shelf.jpg" alt="Shelf view: one cover in front, the others at its sides"></td>
     <td width="25%"><img src="docs/images/phone-item.jpg" alt="Film page with a large cover"></td>
     <td width="25%"><img src="docs/images/phone-scan.jpg" alt="Add an item by scanning its barcode"></td>
   </tr>
   <tr align="center">
     <td>Covers first</td>
-    <td>Slide along the shelf</td>
+    <td>Slide through your shelf</td>
     <td>Every detail</td>
     <td>Scan to add</td>
   </tr>
@@ -62,7 +62,7 @@ Do I already own this film? Who borrowed that game? ShelfVault answers from your
 | | |
 |---|---|
 | 🎬 **Four collections** | Films, TV series, video games and board games, with format, condition, location and notes. |
-| 📚 **Shelf view** | See your cases side by side, slide along the plank, and take one out. |
+| 📚 **Shelf view** | Slide through your covers one by one, with a finger, a mouse or the arrow keys. You can turn it off. |
 | 📷 **Barcode scanning** | Point your phone at the case. ShelfVault tells you at once if you already own it. |
 | 🪄 **Automatic details** | Covers and descriptions from TMDB, IGDB and BoardGameGeek, if you want them. |
 | 🤝 **Loans** | Who has what, since when, and when it should come back. |

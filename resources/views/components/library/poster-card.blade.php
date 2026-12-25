@@ -13,8 +13,11 @@
 
 <article class="library-poster-card group">
     <a href="{{ route('library.items.show', $item) }}" class="block focus:outline-none" aria-label="{{ __('library.actions.open_item', ['title' => $item->title]) }}">
-        <div class="library-poster-frame">
+        <div class="library-poster-frame library-cover-{{ $type }}">
             @if ($coverUrl)
+                @if ($type === 'board_game')
+                    <img src="{{ $coverUrl }}" alt="" class="library-cover-fill" loading="lazy" decoding="async">
+                @endif
                 <img src="{{ $coverUrl }}" alt="{{ $item->title }}" class="h-full w-full object-cover" loading="lazy" decoding="async">
             @else
                 <div class="library-poster-placeholder">

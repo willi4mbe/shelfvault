@@ -3,9 +3,11 @@
 namespace Tests\Feature;
 
 use App\Models\ExternalServiceSetting;
+use App\Models\Item;
 use App\Models\User;
 use App\Services\ExternalServices\ExternalServiceSettings;
 use App\Services\Library\LibrarySettings;
+use App\Services\Updates\UpdateService;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -278,6 +280,35 @@ class AdminSettingsTest extends TestCase
         ]);
     }
 
+    public function test_shelf_view_can_be_turned_off(): void
+    {
+        Item::factory()->film()->create(['title' => 'Glass Harbour']);
+        $payload = [
+            'library_name' => 'Library',
+            'enabled_types' => ['film'],
+            'library_visibility' => 'public',
+            'accent_color' => 'orange',
+            'preferred_locale' => 'en',
+        ];
+
+        $this->get(route('library.type', 'film'))->assertOk()->assertSee('library-view-switch')->assertSee('library-flow');
+
+        $this->actingAs(User::query()->first())
+            ->put(route('admin.settings.library.update'), [...$payload, 'shelf_view_enabled' => '0'])
+            ->assertSessionHasNoErrors();
+
+        $this->get(route('library.type', 'film'))
+            ->assertOk()
+            ->assertSee('Glass Harbour')
+            ->assertDontSee('library-view-switch')
+            ->assertDontSee('library-flow')
+            // A browser that remembers the shelf view must still show the covers.
+            ->assertDontSee('library-view-grid');
+
+        $this->put(route('admin.settings.library.update'), [...$payload, 'shelf_view_enabled' => '1']);
+        $this->assertTrue(app(LibrarySettings::class)->shelfViewEnabled());
+    }
+
     public function test_settings_page_shows_accent_color_choices(): void
     {
         $this->actingAs(User::query()->first())
@@ -474,7 +505,7 @@ class AdminSettingsTest extends TestCase
             ], 200),
         ]);
 
-        $check = app(\App\Services\Updates\UpdateService::class)->check();
+        $check = app(UpdateService::class)->check();
 
         $this->assertTrue($check->updateAvailable());
         $this->assertSame('0.1.0-beta.10', $check->release?->version);
@@ -488,7 +519,7 @@ class AdminSettingsTest extends TestCase
             ->put(route('admin.settings.external-services.update', 'upcitemdb'), ['settings' => ['enabled' => '1']])
             ->assertRedirect(route('admin.settings.index'));
 
-        $this->assertSame('1', app(\App\Services\ExternalServices\ExternalServiceSettings::class)->get('upcitemdb', 'enabled'));
+        $this->assertSame('1', app(ExternalServiceSettings::class)->get('upcitemdb', 'enabled'));
 
         $this->get(route('admin.settings.index'))
             ->assertOk()
