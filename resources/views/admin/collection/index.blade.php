@@ -18,10 +18,10 @@
             <div class="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
                 <div class="max-w-3xl">
                     <h1 class="text-[1.95rem] font-semibold leading-tight tracking-tight text-zinc-950 sm:text-[2.4rem]">
-                        {{ __('admin.collection.title') }}
+                        {{ __($wishlist ? 'admin.wishlist.title' : 'admin.collection.title') }}
                     </h1>
                     <p class="mt-3 max-w-2xl text-sm leading-6 text-zinc-600">
-                        {{ __('admin.collection.subtitle') }}
+                        {{ __($wishlist ? 'admin.wishlist.subtitle' : 'admin.collection.subtitle') }}
                     </p>
                 </div>
 
@@ -29,7 +29,7 @@
                     <a href="{{ route('admin') }}" class="inline-flex items-center justify-center rounded-full border border-zinc-300 bg-white px-4 py-2.5 text-sm font-semibold text-zinc-700 transition hover:border-zinc-400 hover:text-zinc-950">
                         {{ __('admin.collection.back_to_dashboard') }}
                     </a>
-                    <a href="{{ route('admin.collection.create') }}" class="inline-flex items-center justify-center rounded-full bg-zinc-950 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-zinc-800">
+                    <a href="{{ route('admin.collection.create', $wishlist ? ['wishlist' => 1] : []) }}" class="inline-flex items-center justify-center rounded-full bg-zinc-950 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-zinc-800">
                         {{ __('admin.collection.add_item') }}
                     </a>
                 </div>
@@ -54,11 +54,14 @@
         <section class="admin-panel space-y-4">
             <form
                 method="GET"
-                action="{{ route('admin.collection.index') }}"
+                action="{{ route('admin.collection.index', $wishlist ? ['wishlist' => 1] : []) }}"
                 x-data="{ timer: null, submitNow() { this.$refs.form.requestSubmit(); }, queueSubmit() { clearTimeout(this.timer); this.timer = setTimeout(() => this.submitNow(), 300); } }"
                 x-ref="form"
                 class="grid gap-3 lg:grid-cols-[minmax(0,1.45fr)_minmax(12rem,0.7fr)_auto]"
             >
+                @if ($wishlist)
+                    <input type="hidden" name="wishlist" value="1">
+                @endif
                 <label class="block space-y-2">
                     <span class="text-sm font-semibold text-zinc-700">{{ __('admin.collection.filters.search') }}</span>
                     <input
@@ -83,7 +86,7 @@
                 </label>
 
                 <div class="flex items-end gap-3 lg:justify-end">
-                    <a href="{{ route('admin.collection.index') }}" class="inline-flex w-full items-center justify-center rounded-2xl border border-zinc-300 bg-white px-4 py-3 text-sm font-semibold text-zinc-700 transition hover:border-zinc-400 hover:text-zinc-950">
+                    <a href="{{ route('admin.collection.index', $wishlist ? ['wishlist' => 1] : []) }}" class="inline-flex w-full items-center justify-center rounded-2xl border border-zinc-300 bg-white px-4 py-3 text-sm font-semibold text-zinc-700 transition hover:border-zinc-400 hover:text-zinc-950">
                         {{ __('admin.collection.filters.reset') }}
                     </a>
                 </div>
@@ -99,19 +102,19 @@
                 <div class="space-y-3">
                     <div>
                         <p class="text-sm font-semibold text-zinc-950">
-                            {{ $filters['search'] || $filters['type'] ? __('admin.collection.empty.filtered_title') : __('admin.collection.empty.title') }}
+                            {{ $filters['search'] || $filters['type'] ? __('admin.collection.empty.filtered_title') : __($wishlist ? 'admin.wishlist.empty_title' : 'admin.collection.empty.title') }}
                         </p>
                         <p class="mt-1 text-sm leading-6 text-zinc-600">
-                            {{ $filters['search'] || $filters['type'] ? __('admin.collection.empty.filtered_text') : __('admin.collection.empty.text') }}
+                            {{ $filters['search'] || $filters['type'] ? __('admin.collection.empty.filtered_text') : __($wishlist ? 'admin.wishlist.empty_text' : 'admin.collection.empty.text') }}
                         </p>
                     </div>
                     <div class="flex flex-col gap-3 sm:flex-row">
                         @if ($filters['search'] || $filters['type'])
-                            <a href="{{ route('admin.collection.index') }}" class="inline-flex items-center justify-center rounded-full border border-zinc-300 bg-white px-4 py-2.5 text-sm font-semibold text-zinc-700 transition hover:border-zinc-400 hover:text-zinc-950">
+                            <a href="{{ route('admin.collection.index', $wishlist ? ['wishlist' => 1] : []) }}" class="inline-flex items-center justify-center rounded-full border border-zinc-300 bg-white px-4 py-2.5 text-sm font-semibold text-zinc-700 transition hover:border-zinc-400 hover:text-zinc-950">
                                 {{ __('admin.collection.filters.reset') }}
                             </a>
                         @endif
-                        <a href="{{ route('admin.collection.create') }}" class="inline-flex items-center justify-center rounded-full bg-zinc-950 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-zinc-800">
+                        <a href="{{ route('admin.collection.create', $wishlist ? ['wishlist' => 1] : []) }}" class="inline-flex items-center justify-center rounded-full bg-zinc-950 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-zinc-800">
                             {{ __('admin.collection.empty.action') }}
                         </a>
                     </div>
@@ -175,6 +178,13 @@
                                     </td>
                                     <td class="px-4 py-4 align-top">
                                         <div class="flex justify-start gap-2 whitespace-nowrap pl-1 md:pl-2">
+                                            @if ($wishlist)
+                                                <form method="POST" action="{{ route('admin.collection.acquire', $item) }}">
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <button type="submit" class="inline-flex min-h-10 items-center rounded-full bg-zinc-950 px-4 text-sm font-semibold text-white">{{ __('admin.wishlist.acquire') }}</button>
+                                                </form>
+                                            @endif
                                             @if ($loansEnabled && ! $item->has_active_loan)
                                                 <a
                                                     href="{{ route('admin.loans.index', ['item' => $item->id]) }}"
@@ -219,7 +229,7 @@
 
                 <div class="space-y-3 md:hidden">
                     @foreach ($items as $item)
-                                <article class="rounded-[22px] border border-zinc-200 bg-white p-4 shadow-sm">
+                                <article class="admin-item-card rounded-[22px] border border-zinc-200 bg-white p-4 shadow-sm">
                                     <div class="flex items-start justify-between gap-3">
                                         <div class="flex min-w-0 items-start gap-3">
                                             <a href="{{ route('admin.collection.edit', $item) }}" class="flex h-14 w-10 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100 text-zinc-500 transition hover:border-zinc-300 hover:text-zinc-700 focus:outline-none focus:ring-4 focus:ring-zinc-100" aria-label="{{ $item->title }}">
@@ -261,6 +271,13 @@
                                     {{ $item->barcode ? __('admin.collection.table.barcode').': '.$item->barcode : __('admin.collection.table.no_barcode') }}
                                 </p>
                                 <div class="flex items-center gap-2">
+                                    @if ($wishlist)
+                                        <form method="POST" action="{{ route('admin.collection.acquire', $item) }}">
+                                            @csrf
+                                            @method('PATCH')
+                                            <button type="submit" class="inline-flex min-h-10 items-center rounded-full bg-zinc-950 px-4 text-sm font-semibold text-white">{{ __('admin.wishlist.acquire') }}</button>
+                                        </form>
+                                    @endif
                                     @if ($loansEnabled && ! $item->has_active_loan)
                                         <a
                                             href="{{ route('admin.loans.index', ['item' => $item->id]) }}"
@@ -299,6 +316,12 @@
                         </article>
                     @endforeach
                 </div>
+
+                @if ($items->hasPages())
+                    <div class="library-pagination">
+                        {{ $items->links() }}
+                    </div>
+                @endif
             </section>
         @endif
     </div>

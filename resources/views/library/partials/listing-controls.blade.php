@@ -35,6 +35,27 @@
             </label>
 
             <div
+                class="library-view-switch"
+                role="group"
+                aria-label="{{ __('library.view.label') }}"
+                x-data="{
+                    view: document.documentElement.dataset.libraryView || 'grid',
+                    choose(view) {
+                        this.view = view;
+                        document.documentElement.dataset.libraryView = view;
+                        try { localStorage.setItem('libraryView', view); } catch (error) {}
+                    }
+                }"
+            >
+                @foreach (['grid', 'shelf'] as $view)
+                    <button type="button" x-on:click="choose('{{ $view }}')" x-bind:aria-pressed="(view === '{{ $view }}').toString()">
+                        @include('admin.icon', ['name' => $view, 'class' => 'h-5 w-5'])
+                        <span>{{ __('library.view.'.$view) }}</span>
+                    </button>
+                @endforeach
+            </div>
+
+            <div
                 class="library-density-control"
                 x-data="{
                     density: localStorage.getItem('libraryPosterDensity') || '1',

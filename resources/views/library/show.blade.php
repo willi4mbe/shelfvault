@@ -4,6 +4,7 @@
 
 @section('content')
     @php
+        $showPrivateDetails = $showPrivateDetails ?? false;
         $coverUrl = $item->coverUrl();
         $typeLabel = __('library.navigation.'.$item->type->value);
         $formatKey = $item->physical_format === '4k_uhd' ? 'four_k_uhd' : $item->physical_format;
@@ -12,7 +13,7 @@
             ? __($formatTranslationKey)
             : $item->physical_format;
         $conditionLabel = $item->condition?->value ? __('library.conditions.'.$item->condition->value) : null;
-        $locationValue = ($locationsEnabled ?? true) ? $item->location : null;
+        $locationValue = $showPrivateDetails && ($locationsEnabled ?? true) ? $item->location : null;
         $favoriteLabel = $item->is_favorite ? __('library.values.yes') : __('library.values.no');
         $castMembers = is_array($item->cast_members)
             ? array_values(array_filter($item->cast_members, fn ($member) => is_string($member) && trim($member) !== ''))
@@ -34,7 +35,7 @@
             __('library.detail.edition') => $item->edition,
             __('library.detail.region') => $item->region,
             __('library.detail.location') => $locationValue,
-            __('library.detail.acquired_at') => $item->acquired_at?->format('Y-m-d'),
+            __('library.detail.acquired_at') => $item->acquired_at?->isoFormat('LL'),
         ], fn ($value) => filled($value));
         $metadataFacts = array_filter([
             __('library.detail.runtime_label') => $item->runtime_minutes ? __('library.detail.runtime', ['minutes' => $item->runtime_minutes]) : null,
@@ -65,6 +66,9 @@
 
     <div class="space-y-10">
         <section class="library-detail-hero">
+            @if ($coverUrl)
+                <img src="{{ $coverUrl }}" alt="" class="library-detail-backdrop" aria-hidden="true">
+            @endif
             <div class="library-detail-cover">
                 @if ($coverUrl)
                     <img src="{{ $coverUrl }}" alt="{{ $item->title }}" class="h-full w-full object-cover">
@@ -82,6 +86,9 @@
                 </a>
                 <div class="mt-5 flex flex-wrap items-center gap-2">
                     <span class="library-type-badge-static">{{ __('library.types.'.$item->type->value) }}</span>
+                    @if ($item->isWished())
+                        <span class="library-type-badge-static">{{ __('library.navigation.wishlist') }}</span>
+                    @endif
                     @if ($item->is_favorite)
                         <span class="library-type-badge-static">{{ __('library.badges.favorite') }}</span>
                     @endif
@@ -121,7 +128,7 @@
 
                 @if ($activeLoan)
                     <div class="library-loan-note mt-8">
-                        <p class="text-sm font-semibold text-white">{{ __('library.detail.loaned_to', ['name' => $activeLoan->borrower_name]) }}</p>
+                        <p class="text-sm font-semibold text-white">{{ $showPrivateDetails ? __('library.detail.loaned_to', ['name' => $activeLoan->borrower_name]) : __('library.badges.loaned') }}</p>
                         <p class="mt-1 text-xs text-white/52">
                             {{ __('library.detail.loaned_since', ['date' => $activeLoan->loaned_at?->format('d/m/Y')]) }}
                             @if ($activeLoan->expected_return_at)
@@ -200,7 +207,7 @@
             </section>
         @endif
 
-        @if ($item->personal_notes)
+        @if ($showPrivateDetails && $item->personal_notes)
             <section class="library-section">
                 <div class="library-section-heading">
                     <div>

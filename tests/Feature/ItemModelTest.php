@@ -128,10 +128,11 @@ class ItemModelTest extends TestCase
 
         $this->assertSame(2, Item::film()->count());
         $this->assertSame(1, Item::videoGame()->count());
-        $this->assertSame(1, Item::boardGame()->count());
+        $this->assertSame(0, Item::boardGame()->count(), 'Wished items are not part of the collection.');
+        $this->assertSame(1, Item::wishlist()->count());
         $this->assertSame(1, Item::owned()->count());
         $this->assertSame(1, Item::loaned()->count());
         $this->assertSame(1, Item::archived()->count());
-        $this->assertSame(4, Item::recent()->count());
+        $this->assertSame(3, Item::recent()->count());
     }
 }

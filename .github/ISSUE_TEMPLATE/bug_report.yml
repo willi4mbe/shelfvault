@@ -1,0 +1,31 @@
+name: Bug report / Signaler un bug
+description: Something does not work. English or French, as you prefer.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect? / Que s'est-il passé ?
+      description: Include the steps to reproduce it. Never paste your .env file, passwords or API keys.
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: ShelfVault version
+      description: Shown at the bottom of the admin menu.
+    validations: { required: true }
+  - type: dropdown
+    id: install
+    attributes:
+      label: Installation
+      options: [Docker / NAS, Web hosting (cPanel or similar), Development]
+    validations: { required: true }
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser / Appareil et navigateur
+  - type: textarea
+    id: logs
+    attributes:
+      label: Last lines of storage/logs (remove private data)
+      render: text

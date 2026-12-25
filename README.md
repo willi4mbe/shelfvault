@@ -1,140 +1,128 @@
+<p align="center"><img src="docs/images/hero.jpg" alt="ShelfVault on a computer and on two phones: covers and shelf view"></p>
+
+<h1 align="center">ShelfVault</h1>
+
 <p align="center">
-  <img src="public/branding/shelfvault.png" alt="ShelfVault" width="520">
+  <b>The home for your physical films, series, video games and board games.</b><br>
+  Free, self-hosted, made for your phone. In English and French.
 </p>
 
-# ShelfVault
+<p align="center">
+  <a href="https://github.com/willi4mbe/shelfvault/actions/workflows/tests.yml"><img src="https://github.com/willi4mbe/shelfvault/actions/workflows/tests.yml/badge.svg?branch=develop" alt="Tests"></a>
+  <a href="https://github.com/willi4mbe/shelfvault/releases"><img src="https://img.shields.io/github/v/release/willi4mbe/shelfvault?include_prereleases&color=f97316&label=release" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/PHP-8.3%2B-777bb4" alt="PHP 8.3 or newer">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-0ea5e9" alt="AGPL-3.0 license"></a>
+</p>
 
-ShelfVault is a self-hosted media library for movies, TV shows, video games, and board games.
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="docs/INSTALL.md">Full guide</a> ·
+  <a href="CHANGELOG.md">What's new</a> ·
+  <a href="README.fr.md">🇫🇷 Lire en français</a>
+</p>
 
-It is built for people who want a clean catalogue of their own collection, with covers, metadata, favorites, loans, and a public or private read-only library they can host themselves.
+---
 
-> Status: beta. ShelfVault is usable for testing, but the data model and update workflow can still change before a stable release.
+Do I already own this film? Who borrowed that game? ShelfVault answers from your pocket, in the shop or on the sofa. Your data stays on your own server, and no outside service is required.
 
-## What It Does
+> **Beta.** ShelfVault is used daily, but keep your own backups until the first stable release.
 
-- Browse a media-library style frontend with covers, filters, recent additions, favorites, and loan status.
-- Add movies and TV shows with TMDb metadata.
-- Add video games with IGDB metadata.
-- Add board games with BoardGameGeek metadata.
-- Scan or enter barcodes from the admin item form.
-- Track loans, borrowers, return dates, and favorite items.
-- Keep the library public for sharing or private behind the admin login.
-- Install on classic PHP/MySQL hosting through a web installer.
-- Update from the admin area with a manifest URL, SHA-256 ZIP checks, automatic backup, migrations, and file rollback.
-- Run locally or on a NAS/server with Docker Compose for development and self-hosting experiments.
+## Take a look
 
-## Screenshots
+<table>
+  <tr>
+    <td width="25%"><img src="docs/images/phone-covers.jpg" alt="Grid of film covers on a phone"></td>
+    <td width="25%"><img src="docs/images/phone-shelf.jpg" alt="Shelf view with one case taken out"></td>
+    <td width="25%"><img src="docs/images/phone-item.jpg" alt="Film page with a large cover"></td>
+    <td width="25%"><img src="docs/images/phone-scan.jpg" alt="Add an item by scanning its barcode"></td>
+  </tr>
+  <tr align="center">
+    <td>Covers first</td>
+    <td>Slide along the shelf</td>
+    <td>Every detail</td>
+    <td>Scan to add</td>
+  </tr>
+</table>
 
-Screenshots are not committed yet. The intended location is [`docs/screenshots/`](docs/screenshots/), with stable filenames that can be referenced from this README once real captures are available.
+![Shelf view on a computer](docs/images/desktop-shelf.jpg)
 
-Recommended first captures:
+<details>
+<summary><b>More screenshots</b>: tablet, wishlist, settings</summary>
 
-- Public home page
-- Collection grid
-- Item detail page
-- Admin item form with metadata search
-- Settings/update screen
-- Web installer
+![Covers on a tablet](docs/images/tablet-covers.jpg)
+![Wishlist](docs/images/desktop-wishlist.jpg)
+![Settings](docs/images/desktop-settings.jpg)
 
-## Quick Install
+</details>
 
-ShelfVault beta.6 targets PHP 8.3+ and MySQL/MariaDB.
+<sub>The titles and covers shown here are invented for the demo.</sub>
 
-For shared hosting or o2switch/cPanel, use the packaged ZIP and the web installer:
+## What it does
 
-1. Create an empty MySQL or MariaDB database.
-2. Upload and extract `ShelfVault-0.1.0-beta.6.zip`.
-3. Prefer pointing the domain document root to `public/`.
-4. Open `https://your-domain/install.php`.
-5. Follow the installer, create the admin account, then sign in at `/admin/login`.
+| | |
+|---|---|
+| 🎬 **Four collections** | Films, TV series, video games and board games, with format, condition, location and notes. |
+| 📚 **Shelf view** | See your cases side by side, slide along the plank, and take one out. |
+| 📷 **Barcode scanning** | Point your phone at the case. ShelfVault tells you at once if you already own it. |
+| 🪄 **Automatic details** | Covers and descriptions from TMDB, IGDB and BoardGameGeek, if you want them. |
+| 🤝 **Loans** | Who has what, since when, and when it should come back. |
+| 💛 **Wishlist** | Keep what you are looking for apart, then move it to the collection in one tap. |
+| 👀 **Sharing** | Let friends browse, or keep everything private. Borrowers, notes and locations stay hidden from visitors by default. |
+| 📱 **Feels like an app** | Add it to your home screen on iPhone, iPad or Android. |
+| 💾 **Your data is yours** | CSV import and export, plus backups you can restore from the settings. |
 
-Detailed guides:
+## Install
 
-- [English install guide](README-INSTALL-EN.md)
-- [Guide d'installation en francais](README-INSTALL-FR.md)
+### Docker or NAS
 
-## API Configuration
+Download [`docker-compose.yml`](docker-compose.yml) into an empty folder. Next to it, create a file named `.env` with a long random password:
 
-External metadata providers are optional during installation. Configure them later in `Admin > Settings`.
-
-| Provider | Used for | Notes |
-| --- | --- | --- |
-| TMDb | Movies and TV shows | API key or bearer token |
-| IGDB | Video games | Twitch client ID and access token |
-| BoardGameGeek | Board games | Public XML API; optional local token setting |
-| Barcode lookup | Barcode-assisted entries | Provider-based; not enabled by default |
-
-If a provider is not configured, ShelfVault still works with manual entries.
-
-## Updates
-
-Beta updates can be installed from `Admin > Settings > Updates` when `SHELFVAULT_UPDATE_MANIFEST_URL` points to a valid HTTPS manifest.
-
-Before replacing files, ShelfVault creates a private backup under `storage/app/shelfvault/backups`, verifies the update ZIP with SHA-256, preserves `.env` and `storage/`, runs migrations, clears caches, and attempts rollback if file replacement fails.
-
-Backup restore is still manual in beta. Keep your own hosting/database backups before testing updates.
-
-## Local Development
-
-Requirements:
-
-- PHP 8.3+
-- Composer
-- Node.js and npm
-- MySQL/MariaDB, or another database supported by your local Laravel setup
-
-```bash
-composer install
-cp .env.example .env
-php artisan key:generate
-php artisan migrate
-npm install
-npm run build
-php artisan serve
+```ini
+DB_PASSWORD=change-me-to-something-long
 ```
 
-Run the Vite development server in a second terminal when working on assets:
+Then start it:
 
 ```bash
-npm run dev
+docker compose up -d
 ```
 
-Run tests:
+Open `http://your-server:8080` and follow the setup.
 
-```bash
-composer test
-npm run build
-```
+### Web hosting (cPanel and similar)
 
-## Docker Development
+You need PHP 8.3 or newer and an empty MySQL or MariaDB database.
 
-Docker Compose is available for local development with PHP-FPM, Nginx, and MariaDB.
+1. Download the ZIP from the [latest release](https://github.com/willi4mbe/shelfvault/releases).
+2. Extract it on your hosting and point your domain at its `public` folder.
+3. Open `https://your-domain/install.php` and follow the setup.
 
-```bash
-cp .env.example .env
-docker compose up -d --build
-docker compose exec app php artisan key:generate
-docker compose exec app php artisan migrate
-```
+The [installation guide](docs/INSTALL.md) covers HTTPS, updates, backups and common problems.
 
-The Docker web entrypoint is `http://localhost:8080`.
+> [!IMPORTANT]
+> Phones only allow the camera on **HTTPS** sites. Without it, you can still type barcodes by hand.
 
-## Roadmap
+## Optional services
 
-Short-term beta focus:
+ShelfVault works fully on its own. Turn on only what you need in **Settings**. Saved keys are encrypted.
 
-- polish the shared-hosting install and update path;
-- add real screenshots and a small demo dataset;
-- document backup restore clearly;
-- stabilize release packaging and GitHub release notes;
-- decide the final open-source license before a stable release.
+| Service | Finds | Cost |
+|---|---|---|
+| [TMDB](https://www.themoviedb.org/settings/api) | Films and series | Free key |
+| [IGDB](https://api-docs.igdb.com/#getting-started) | Video games | Free key |
+| [BoardGameGeek](https://boardgamegeek.com/using_the_xml_api) | Board games | Free token |
+| [UPCitemdb](https://www.upcitemdb.com) | Titles from barcodes | Free, limited per day |
+| [EAN-Search](https://www.ean-search.org) | Titles from barcodes, more European editions | Paid, your own key |
+| Google Translate | Translated descriptions | Your own key |
 
-## Repository Notes
+## Contributing
 
-- `develop` is the active integration branch.
-- `release/beta-shared-hosting` is used for beta package/release preparation.
-- Generated archives, dependencies, local `.env` files, caches, and uploaded covers should stay out of Git.
+Ideas, bug reports and translations are welcome, in English or French. Start with [CONTRIBUTING.md](CONTRIBUTING.md). Please report security problems [privately](SECURITY.md).
+
+ShelfVault is built with [Laravel](https://laravel.com), [Alpine.js](https://alpinejs.dev), [Tailwind CSS](https://tailwindcss.com) and [ZXing-C++](https://github.com/zxing-cpp/zxing-cpp).
 
 ## License
 
-No final license has been selected yet. Do not reuse the code as an open-source dependency until a license file is added.
+[GNU AGPL-3.0](LICENSE). You may use, change and share ShelfVault. If you distribute it, or offer a modified version online, you must share your source code too.
+
+This product uses the TMDB API but is not endorsed or certified by TMDB. Board game data is powered by BoardGameGeek.

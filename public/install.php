@@ -36,7 +36,14 @@ $errors = [];
 $notice = null;
 
 if (is_file($lockPath)) {
-    installer_render($root, $state, $messages, 'installed', [], [], null, $lockPath);
+    installer_render($root, $state, $messages, 'installed', [], [], null);
+    exit;
+}
+
+// The lock alone may be lost, for example after a partial restore. An existing configuration must
+// not let a visitor run the setup again and replace the encryption key.
+if (installer_has_existing_configuration($root)) {
+    installer_render($root, $state, $messages, 'blocked', [], [], null);
     exit;
 }
 
@@ -50,7 +57,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($action === 'language') {
                 $state['locale'] = installer_locale($_POST['locale'] ?? 'en');
                 $messages = installer_messages($state['locale']);
-                $state['step'] = 'requirements';
+
+                // Switching language later must not throw the user back to the first steps.
+                if (($state['step'] ?? 'language') === 'language') {
+                    $state['step'] = 'requirements';
+                }
             } elseif ($action === 'requirements') {
                 $checks = installer_requirement_checks($root, $messages);
 
@@ -75,9 +86,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $notice = $messages['database']['connected'];
                 }
             } elseif ($action === 'admin') {
+                $state['admin_form'] = installer_admin_form_input($_POST);
                 $state['admin'] = installer_validate_admin($_POST, $messages);
                 $state['settings'] = installer_validate_settings($_POST, $messages);
                 $state['step'] = 'review';
+            } elseif ($action === 'back') {
+                $previous = ['requirements' => 'language', 'database' => 'requirements', 'admin' => 'database', 'review' => 'admin'];
+                $state['step'] = $previous[$state['step'] ?? ''] ?? 'language';
             } elseif ($action === 'install') {
                 installer_assert_ready($state, $messages);
                 installer_install($root, $state, $messages, $lockPath);
@@ -103,7 +118,7 @@ if (! in_array($step, $allowedSteps, true)) {
     $step = 'language';
 }
 
-installer_render($root, $state, $messages, $step, $errors, installer_requirement_checks($root, $messages), $notice, $lockPath);
+installer_render($root, $state, $messages, $step, $errors, installer_requirement_checks($root, $messages), $notice);
 
 final class InstallerValidationException extends RuntimeException
 {
@@ -180,6 +195,20 @@ function installer_locale(mixed $locale): string
 }
 
 /**
+ * What has to be writable to save the configuration. In Docker .env is a link into the storage volume.
+ */
+function installer_env_target(string $root): string
+{
+    $path = $root.'/.env';
+
+    if (is_file($path)) {
+        return $path;
+    }
+
+    return is_link($path) ? $root.'/'.dirname((string) readlink($path)) : $root;
+}
+
+/**
  * @return array<string, mixed>
  */
 function installer_messages(string $locale): array
@@ -194,7 +223,7 @@ function installer_messages(string $locale): array
                 'intro' => 'The installer runs before Laravel and does not need an application key or database yet.',
                 'continue' => 'Continue',
                 'english' => 'English',
-                'french' => 'Francais',
+                'french' => 'Français',
             ],
             'steps' => [
                 'language' => 'Language',
@@ -255,9 +284,25 @@ function installer_messages(string $locale): array
                 'intro' => 'The install lock exists, so this wizard is disabled by default.',
                 'home' => 'Go to home',
                 'admin' => 'Go to admin login',
-                'lock' => 'Lock file',
+            ],
+            'back' => 'Back',
+            'steps_label' => 'Setup steps',
+            'extension' => 'PHP extension',
+            'blocked' => [
+                'title' => 'ShelfVault setup is closed',
+                'intro' => 'ShelfVault is already configured here, but its installation lock is missing. Setup stays closed to protect your data.',
+                'restore' => 'To reopen your library, create this empty file on the server:',
+                'reinstall' => 'To install again from scratch, create this file instead:',
             ],
             'errors' => [
+                'field_required' => ':field is required.',
+                'port_range' => 'Port must be between 1 and 65535.',
+                'admin_login' => 'Admin login must be 3-40 characters and use only letters, numbers, dashes, and underscores.',
+                'admin_email' => 'Admin email is invalid.',
+                'admin_password' => 'Admin password must be between 12 and 128 characters.',
+                'admin_confirmation' => 'Admin password confirmation does not match.',
+                'app_name' => 'Application name is required and must be 80 characters or fewer.',
+                'app_url' => 'Application URL is invalid.',
                 'csrf' => 'The installer form expired. Reload the page and try again.',
                 'requirements' => 'Some server requirements are not satisfied.',
                 'database_host' => 'ShelfVault could not reach the database host. Check host and port.',
@@ -275,90 +320,106 @@ function installer_messages(string $locale): array
         ],
         'fr' => [
             'title' => 'Installation ShelfVault',
-            'subtitle' => 'Installateur autonome pour hebergement mutualise.',
+            'subtitle' => 'Installateur autonome pour hébergement mutualisé.',
             'version' => 'Version',
             'language' => [
                 'title' => 'Choisir la langue',
-                'intro' => 'L installateur demarre avant Laravel et ne demande pas encore de cle APP_KEY ni de base de donnees.',
+                'intro' => 'L’installateur démarre avant Laravel et ne demande pas encore de clé APP_KEY ni de base de données.',
                 'continue' => 'Continuer',
                 'english' => 'English',
-                'french' => 'Francais',
+                'french' => 'Français',
             ],
             'steps' => [
                 'language' => 'Langue',
-                'requirements' => 'Prerequis serveur',
-                'database' => 'Base de donnees',
+                'requirements' => 'Prérequis serveur',
+                'database' => 'Base de données',
                 'admin' => 'Admin',
-                'review' => 'Recapitulatif',
+                'review' => 'Récapitulatif',
             ],
             'requirements' => [
-                'title' => 'Prerequis serveur',
-                'intro' => 'Corrigez les controles en echec avant de continuer. Utilisez 755/775 si possible, pas 777.',
+                'title' => 'Prérequis serveur',
+                'intro' => 'Corrigez les contrôles en échec avant de continuer. Utilisez 755/775 si possible, pas 777.',
                 'system' => 'PHP et extensions',
                 'permissions' => 'Permissions',
-                'name' => 'Controle',
+                'name' => 'Contrôle',
                 'required' => 'Requis',
                 'current' => 'Actuel',
-                'status' => 'Etat',
+                'status' => 'État',
                 'path' => 'Chemin',
                 'ok' => 'OK',
-                'failed' => 'Echec',
+                'failed' => 'Échec',
                 'continue' => 'Continuer vers la base',
                 'refresh' => 'Actualiser',
             ],
             'database' => [
                 'title' => 'Connecter MySQL / MariaDB',
-                'intro' => 'Utilisez la base creee dans cPanel. ShelfVault teste la connexion avant d enregistrer quoi que ce soit.',
-                'host' => 'Hote',
+                'intro' => 'Utilisez la base créée dans cPanel. ShelfVault teste la connexion avant d’enregistrer quoi que ce soit.',
+                'host' => 'Hôte',
                 'port' => 'Port',
                 'database' => 'Nom de la base',
                 'username' => 'Utilisateur',
                 'password' => 'Mot de passe',
                 'submit' => 'Tester la connexion',
-                'connected' => 'Connexion a la base verifiee.',
+                'connected' => 'Connexion à la base vérifiée.',
             ],
             'admin' => [
                 'title' => 'Application et admin',
-                'intro' => 'Creez le premier administrateur. Le mot de passe ne sera jamais affiche dans le recapitulatif.',
-                'app_url' => 'URL de l application',
-                'app_name' => 'Nom de l application',
+                'intro' => 'Créez le premier administrateur. Le mot de passe ne sera jamais affiché dans le récapitulatif.',
+                'app_url' => 'URL de l’application',
+                'app_name' => 'Nom de l’application',
                 'login' => 'Identifiant admin',
                 'email' => 'Email admin',
                 'password' => 'Mot de passe admin',
                 'password_confirmation' => 'Confirmer le mot de passe',
                 'locale' => 'Langue admin',
-                'submit' => 'Verifier l installation',
+                'submit' => 'Vérifier l’installation',
             ],
             'review' => [
-                'title' => 'Recapitulatif',
-                'intro' => 'ShelfVault va ecrire .env, generer APP_KEY, demarrer Laravel, lancer les migrations, creer l admin, puis ecrire le verrou d installation.',
-                'database' => 'Base de donnees',
+                'title' => 'Récapitulatif',
+                'intro' => 'ShelfVault va écrire .env, générer APP_KEY, démarrer Laravel, lancer les migrations, créer l’admin, puis écrire le verrou d’installation.',
+                'database' => 'Base de données',
                 'admin' => 'Administrateur',
-                'settings' => 'Parametres',
-                'secret_saved' => 'Enregistre, non affiche',
+                'settings' => 'Paramètres',
+                'secret_saved' => 'Enregistré, non affiché',
                 'submit' => 'Installer ShelfVault',
             ],
             'installed' => [
-                'title' => 'ShelfVault est deja installe',
-                'intro' => 'Le verrou d installation existe, donc cet assistant est desactive par defaut.',
-                'home' => 'Aller a l accueil',
-                'admin' => 'Aller a la connexion admin',
-                'lock' => 'Fichier verrou',
+                'title' => 'ShelfVault est déjà installé',
+                'intro' => 'Le verrou d’installation existe, donc cet assistant est désactivé par défaut.',
+                'home' => 'Aller à l’accueil',
+                'admin' => 'Aller à la connexion admin',
+            ],
+            'back' => 'Retour',
+            'steps_label' => 'Étapes de l’installation',
+            'extension' => 'Extension PHP',
+            'blocked' => [
+                'title' => 'L’installation de ShelfVault est fermée',
+                'intro' => 'ShelfVault est déjà configuré ici, mais son verrou d’installation a disparu. L’installation reste fermée pour protéger vos données.',
+                'restore' => 'Pour rouvrir votre bibliothèque, créez ce fichier vide sur le serveur :',
+                'reinstall' => 'Pour tout réinstaller, créez plutôt ce fichier :',
             ],
             'errors' => [
-                'csrf' => 'Le formulaire d installation a expire. Rechargez la page puis recommencez.',
-                'requirements' => 'Certains prerequis serveur ne sont pas satisfaits.',
-                'database_host' => 'ShelfVault ne peut pas joindre l hote de base de donnees. Verifiez hote et port.',
-                'database_credentials' => 'Acces refuse a la base. Verifiez utilisateur et mot de passe.',
-                'database_name' => 'La base de donnees est introuvable. Creez la d abord dans cPanel.',
-                'database_generic' => 'ShelfVault ne peut pas se connecter a la base. Verifiez les informations puis reessayez.',
-                'missing_database' => 'Testez la connexion a la base avant de continuer.',
-                'missing_admin' => 'Completez l etape admin avant l installation.',
-                'generic' => 'Installation echouee. Consultez storage/logs/shelfvault-install.log s il existe, puis reessayez.',
-                'env_write' => 'ShelfVault ne peut pas ecrire le fichier .env. Verifiez les permissions de la racine.',
-                'migration' => 'Les migrations ont echoue. Le verrou d installation n a pas ete cree.',
-                'admin_exists' => 'Cette base contient deja des utilisateurs. Utilisez une base vide pour une installation fraiche.',
-                'admin_create' => 'Le compte admin n a pas pu etre cree. Le verrou d installation n a pas ete cree.',
+                'field_required' => 'Le champ « :field » est obligatoire.',
+                'port_range' => 'Le port doit être compris entre 1 et 65535.',
+                'admin_login' => 'L’identifiant admin doit contenir de 3 à 40 caractères : lettres, chiffres, tirets et tirets bas uniquement.',
+                'admin_email' => 'L’adresse email admin n’est pas valide.',
+                'admin_password' => 'Le mot de passe admin doit contenir entre 12 et 128 caractères.',
+                'admin_confirmation' => 'La confirmation du mot de passe ne correspond pas.',
+                'app_name' => 'Le nom de l’application est obligatoire et limité à 80 caractères.',
+                'app_url' => 'L’URL de l’application n’est pas valide.',
+                'csrf' => 'Le formulaire d’installation a expiré. Rechargez la page puis recommencez.',
+                'requirements' => 'Certains prérequis serveur ne sont pas satisfaits.',
+                'database_host' => 'ShelfVault ne peut pas joindre l’hôte de base de données. Vérifiez l’hôte et le port.',
+                'database_credentials' => 'Accès refusé à la base. Vérifiez l’utilisateur et mot de passe.',
+                'database_name' => 'La base de données est introuvable. Créez-la d’abord dans cPanel.',
+                'database_generic' => 'ShelfVault ne peut pas se connecter à la base. Vérifiez les informations, puis réessayez.',
+                'missing_database' => 'Testez la connexion à la base avant de continuer.',
+                'missing_admin' => 'Complétez l’étape admin avant l’installation.',
+                'generic' => 'L’installation a échoué. Consultez storage/logs/shelfvault-install.log s’il existe, puis réessayez.',
+                'env_write' => 'ShelfVault ne peut pas écrire le fichier .env. Vérifiez les permissions de la racine.',
+                'migration' => 'Les migrations ont échoué. Le verrou d’installation n’a pas été créé.',
+                'admin_exists' => 'Cette base contient déjà des utilisateurs. Utilisez une base vide pour une nouvelle installation.',
+                'admin_create' => 'Le compte admin n’a pas pu être créé. Le verrou d’installation n’a pas été créé.',
             ],
         ],
     ];
@@ -373,7 +434,7 @@ function installer_requirement_checks(string $root, array $messages): array
 {
     $phpConstraint = installer_php_constraint($root);
     $phpMinimum = installer_php_minimum($phpConstraint);
-    $extensions = ['ctype', 'curl', 'dom', 'fileinfo', 'filter', 'hash', 'mbstring', 'openssl', 'pdo', 'pdo_mysql', 'session', 'tokenizer', 'xml'];
+    $extensions = ['ctype', 'curl', 'dom', 'fileinfo', 'filter', 'hash', 'mbstring', 'openssl', 'pdo', 'pdo_mysql', 'session', 'tokenizer', 'xml', 'zip'];
     $system = [[
         'name' => 'PHP',
         'required' => $phpConstraint,
@@ -383,7 +444,7 @@ function installer_requirement_checks(string $root, array $messages): array
 
     foreach ($extensions as $extension) {
         $system[] = [
-            'name' => 'PHP extension: '.$extension,
+            'name' => $messages['extension'].' '.$extension,
             'required' => $messages['requirements']['ok'],
             'current' => extension_loaded($extension) ? $messages['requirements']['ok'] : $messages['requirements']['failed'],
             'passes' => extension_loaded($extension),
@@ -398,7 +459,7 @@ function installer_requirement_checks(string $root, array $messages): array
         'storage/framework/views' => $root.'/storage/framework/views',
         'storage/logs' => $root.'/storage/logs',
         'bootstrap/cache' => $root.'/bootstrap/cache',
-        '.env' => is_file($root.'/.env') ? $root.'/.env' : $root,
+        '.env' => installer_env_target($root),
     ];
     $permissions = [];
 
@@ -478,16 +539,22 @@ function installer_validate_database(array $input, array $messages): array
         'username' => trim((string) ($input['username'] ?? '')),
         'password' => (string) ($input['password'] ?? ''),
     ];
+
+    // Docker Compose already knows the password: leaving the field empty uses it.
+    if ($database['password'] === '' && $database['host'] === (string) getenv('DB_HOST')) {
+        $database['password'] = (string) getenv('DB_PASSWORD');
+    }
+
     $errors = [];
 
     foreach (['host', 'port', 'database', 'username'] as $field) {
         if ($database[$field] === '') {
-            $errors[] = ucfirst($field).' is required.';
+            $errors[] = str_replace(':field', $messages['database'][$field], $messages['errors']['field_required']);
         }
     }
 
     if ($database['port'] !== '' && (! ctype_digit($database['port']) || (int) $database['port'] < 1 || (int) $database['port'] > 65535)) {
-        $errors[] = 'Port must be between 1 and 65535.';
+        $errors[] = $messages['errors']['port_range'];
     }
 
     if ($errors !== []) {
@@ -562,19 +629,19 @@ function installer_validate_admin(array $input, array $messages): array
     $errors = [];
 
     if (! preg_match('/^[A-Za-z0-9_-]{3,40}$/', $admin['login'])) {
-        $errors[] = 'Admin login must be 3-40 characters and use only letters, numbers, dashes, and underscores.';
+        $errors[] = $messages['errors']['admin_login'];
     }
 
     if (filter_var($admin['email'], FILTER_VALIDATE_EMAIL) === false || strlen($admin['email']) > 255) {
-        $errors[] = 'Admin email is invalid.';
+        $errors[] = $messages['errors']['admin_email'];
     }
 
     if (strlen($admin['password']) < 12 || strlen($admin['password']) > 128) {
-        $errors[] = 'Admin password must be between 12 and 128 characters.';
+        $errors[] = $messages['errors']['admin_password'];
     }
 
     if (! hash_equals($admin['password'], $confirmation)) {
-        $errors[] = 'Admin password confirmation does not match.';
+        $errors[] = $messages['errors']['admin_confirmation'];
     }
 
     if ($errors !== []) {
@@ -597,11 +664,11 @@ function installer_validate_settings(array $input, array $messages): array
     $errors = [];
 
     if ($settings['app_name'] === '' || strlen($settings['app_name']) > 80) {
-        $errors[] = 'Application name is required and must be 80 characters or fewer.';
+        $errors[] = $messages['errors']['app_name'];
     }
 
     if (filter_var($settings['app_url'], FILTER_VALIDATE_URL) === false || strlen($settings['app_url']) > 255) {
-        $errors[] = 'Application URL is invalid.';
+        $errors[] = $messages['errors']['app_url'];
     }
 
     if ($errors !== []) {
@@ -657,12 +724,24 @@ function installer_install(string $root, array &$state, array $messages, string 
         'SHELFVAULT_VERSION' => installer_version($root),
     ];
 
+    installer_mark_pending($root);
     installer_write_env($root, $env, $messages);
     installer_clear_bootstrap_cache($root);
     installer_prime_process_env($env);
 
     try {
         require_once $root.'/vendor/autoload.php';
+
+        // Laravel reads this file on the next request: make sure it says exactly what was typed.
+        $written = Dotenv\Dotenv::parse((string) file_get_contents($root.'/.env'));
+
+        foreach ($env as $key => $value) {
+            if (($written[$key] ?? null) !== str_replace(["\r", "\n"], ' ', $value)) {
+                installer_log($root, 'Environment file does not match the submitted value.', ['key' => $key]);
+
+                throw new InstallerValidationException('review', [$messages['errors']['env_write']]);
+            }
+        }
 
         $app = require $root.'/bootstrap/app.php';
         $kernel = $app->make(Illuminate\Contracts\Console\Kernel::class);
@@ -699,16 +778,18 @@ function installer_install(string $root, array &$state, array $messages, string 
             throw new InstallerValidationException('review', [$messages['errors']['admin_create']]);
         }
 
-        try {
-            Illuminate\Support\Facades\Artisan::call('storage:link', [
-                '--force' => true,
-                '--no-interaction' => true,
-            ]);
-        } catch (Throwable $exception) {
-            installer_log($root, 'Public storage link could not be created.', [
-                'type' => $exception::class,
-                'message' => $exception->getMessage(),
-            ]);
+        if (! is_dir($root.'/public/storage')) {
+            try {
+                Illuminate\Support\Facades\Artisan::call('storage:link', [
+                    '--force' => true,
+                    '--no-interaction' => true,
+                ]);
+            } catch (Throwable $exception) {
+                installer_log($root, 'Public storage link could not be created.', [
+                    'type' => $exception::class,
+                    'message' => $exception->getMessage(),
+                ]);
+            }
         }
 
         installer_write_lock($lockPath);
@@ -731,6 +812,30 @@ function installer_install(string $root, array &$state, array $messages, string 
     }
 }
 
+function installer_has_existing_configuration(string $root): bool
+{
+    $directory = $root.'/storage/app/shelfvault';
+
+    if (is_file($directory.'/install-pending') || is_file($directory.'/allow-install')) {
+        return false;
+    }
+
+    $env = is_file($root.'/.env') ? (string) @file_get_contents($root.'/.env') : '';
+
+    return preg_match('/^APP_KEY=["\']?base64:\S+/m', $env) === 1;
+}
+
+function installer_mark_pending(string $root): void
+{
+    $directory = $root.'/storage/app/shelfvault';
+
+    if (! is_dir($directory)) {
+        @mkdir($directory, 0755, true);
+    }
+
+    @file_put_contents($directory.'/install-pending', gmdate('c').PHP_EOL, LOCK_EX);
+}
+
 /**
  * @param  array<string, string>  $values
  */
@@ -746,7 +851,8 @@ function installer_write_env(string $root, array $values, array $messages): void
         $line = $key.'='.installer_env_value($value);
 
         if (preg_match('/^'.preg_quote($key, '/').'=.*$/m', $contents) === 1) {
-            $contents = (string) preg_replace('/^'.preg_quote($key, '/').'=.*$/m', $line, $contents);
+            // A callback keeps "$1" or "\\1" in a password from being read as a regex reference.
+            $contents = (string) preg_replace_callback('/^'.preg_quote($key, '/').'=.*$/m', static fn (): string => $line, $contents);
         } else {
             $contents = rtrim($contents).PHP_EOL.$line.PHP_EOL;
         }
@@ -756,15 +862,16 @@ function installer_write_env(string $root, array $values, array $messages): void
         throw new InstallerValidationException('review', [$messages['errors']['env_write']]);
     }
 
-    @chmod($envPath, 0640);
+    clearstatcache(true);
+    @chmod(realpath($envPath) ?: $envPath, 0640);
 }
 
 function installer_env_value(string $value): string
 {
     $value = str_replace(["\r", "\n"], ' ', $value);
 
-    if ($value === '' || preg_match('/\s|#|"|\'|=|\$/', $value) === 1) {
-        return '"'.str_replace(['\\', '"'], ['\\\\', '\\"'], $value).'"';
+    if ($value === '' || preg_match('/[\s#"\'=$\\\\`]/', $value) === 1) {
+        return '"'.str_replace(['\\', '"', '$'], ['\\\\', '\\"', '\\$'], $value).'"';
     }
 
     return $value;
@@ -797,6 +904,8 @@ function installer_write_lock(string $lockPath): void
 
     file_put_contents($lockPath, gmdate('c').PHP_EOL, LOCK_EX);
     @chmod($lockPath, 0644);
+    @unlink(dirname($lockPath).'/install-pending');
+    @unlink(dirname($lockPath).'/allow-install');
 }
 
 /**
@@ -841,7 +950,7 @@ function installer_version(string $root): string
 {
     $version = is_file($root.'/VERSION') ? trim((string) file_get_contents($root.'/VERSION')) : '';
 
-    return $version !== '' ? $version : '0.1.0-beta.5';
+    return $version !== '' ? $version : 'dev';
 }
 
 /**
@@ -849,7 +958,7 @@ function installer_version(string $root): string
  * @param  array<int, string>  $errors
  * @param  array{system: array<int, array<string, mixed>>, permissions: array<int, array<string, mixed>>}  $checks
  */
-function installer_render(string $root, array $state, array $messages, string $step, array $errors, array $checks, ?string $notice, string $lockPath): void
+function installer_render(string $root, array $state, array $messages, string $step, array $errors, array $checks, ?string $notice): void
 {
     $version = installer_version($root);
     $script = installer_script_url();
@@ -929,7 +1038,12 @@ function installer_render(string $root, array $state, array $messages, string $s
         input, select { border-radius: .45rem; border-color: rgba(255,255,255,.1); background: rgba(255,255,255,.075); }
         input:focus, select:focus { outline: 3px solid rgba(249,115,22,.1); border-color: rgba(249,115,22,.42); background: rgba(255,255,255,.095); }
         .summary section { border-radius: .55rem; background: rgba(255,255,255,.055); }
-        @media (max-width: 820px) { .shell { grid-template-columns: 1fr; } .side { padding: 20px; } .main { padding: 18px; align-items: stretch; } .panel-head { display: grid; } .grid.two, .summary { grid-template-columns: 1fr; } }
+        .actions .primary { order: 2; }
+        .grid, .grid > *, .panel, .main { min-width: 0; }
+        .table td { overflow-wrap: anywhere; }
+        code { overflow-wrap: anywhere; color: #fff; }
+        button:focus-visible, .button:focus-visible { outline: 3px solid rgba(249,115,22,.6); outline-offset: 2px; }
+        @media (max-width: 820px) { .side { gap: 14px; } .steps { display: flex; gap: 6px; padding-top: 14px; } .step { flex: 1; min-height: 5px; height: 5px; padding: 0; overflow: hidden; text-indent: -999px; border-radius: 9px; background: rgba(255,255,255,.12); } .step.active { background: var(--brand); } .side-footer { display: none; } .content, .panel-head { padding: 18px; } input, select { min-height: 46px; font-size: 16px; } .actions > * { flex: 1 1 auto; } .table th, .table td { padding: 8px 5px; font-size: .84rem; } .table th { font-size: .66rem; } .badge { min-width: 0; } .shell { grid-template-columns: 1fr; } .side { padding: 20px; } .main { padding: 18px; align-items: stretch; } .panel-head { display: grid; } .grid.two, .summary { grid-template-columns: 1fr; } }
     </style>
 </head>
 <body>
@@ -942,7 +1056,7 @@ function installer_render(string $root, array $state, array $messages, string $s
                     <span><?= installer_e($messages['subtitle']) ?></span>
                 </div>
             </div>
-            <nav class="steps" aria-label="Setup steps">
+            <nav class="steps" aria-label="<?= installer_e($messages['steps_label']) ?>">
                 <?php foreach (['language', 'requirements', 'database', 'admin', 'review'] as $name): ?>
                     <div class="step <?= $step === $name ? 'active' : '' ?>"><?= installer_e($messages['steps'][$name]) ?></div>
                 <?php endforeach; ?>
@@ -956,7 +1070,7 @@ function installer_render(string $root, array $state, array $messages, string $s
                         <h1><?= installer_e(installer_step_title($messages, $step)) ?></h1>
                         <p><?= installer_e(installer_step_intro($messages, $step)) ?></p>
                     </div>
-                    <?php if ($step !== 'installed'): ?>
+                    <?php if (! in_array($step, ['installed', 'blocked'], true)): ?>
                         <form method="post" action="<?= installer_e($script) ?>" class="lang-switch">
                             <input type="hidden" name="_token" value="<?= installer_e($token) ?>">
                             <input type="hidden" name="action" value="language">
@@ -1002,38 +1116,42 @@ function installer_render(string $root, array $state, array $messages, string $s
                                 <label><?= installer_e($messages['database']['username']) ?><input name="username" value="<?= installer_e($database['username']) ?>" required autocomplete="off"></label>
                             </div>
                             <label><?= installer_e($messages['database']['password']) ?><input name="password" type="password" autocomplete="off"></label>
-                            <div class="actions"><button class="primary" type="submit"><?= installer_e($messages['database']['submit']) ?></button></div>
+                            <div class="actions"><button class="primary" type="submit"><?= installer_e($messages['database']['submit']) ?></button><?= installer_back_button($messages) ?></div>
                         </form>
                     <?php elseif ($step === 'admin'): ?>
+                        <?php $adminForm = installer_admin_form($state); ?>
                         <form method="post" action="<?= installer_e($script) ?>" class="grid">
                             <input type="hidden" name="_token" value="<?= installer_e($token) ?>">
                             <input type="hidden" name="action" value="admin">
                             <div class="grid two">
-                                <label><?= installer_e($messages['admin']['app_name']) ?><input name="app_name" value="ShelfVault" required maxlength="80"></label>
-                                <label><?= installer_e($messages['admin']['app_url']) ?><input name="app_url" value="<?= installer_e(installer_detect_app_url()) ?>" required maxlength="255"></label>
-                                <label><?= installer_e($messages['admin']['login']) ?><input name="login" required minlength="3" maxlength="40" autocomplete="username"></label>
-                                <label><?= installer_e($messages['admin']['email']) ?><input name="email" type="email" required maxlength="255" autocomplete="email"></label>
+                                <label><?= installer_e($messages['admin']['app_name']) ?><input name="app_name" value="<?= installer_e($adminForm['app_name']) ?>" required maxlength="80"></label>
+                                <label><?= installer_e($messages['admin']['app_url']) ?><input name="app_url" type="url" value="<?= installer_e($adminForm['app_url']) ?>" required maxlength="255"></label>
+                                <label><?= installer_e($messages['admin']['login']) ?><input name="login" value="<?= installer_e($adminForm['login']) ?>" autocapitalize="none" required minlength="3" maxlength="40" autocomplete="username"></label>
+                                <label><?= installer_e($messages['admin']['email']) ?><input name="email" type="email" value="<?= installer_e($adminForm['email']) ?>" required maxlength="255" autocomplete="email"></label>
                                 <label><?= installer_e($messages['admin']['password']) ?><input name="password" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label>
                                 <label><?= installer_e($messages['admin']['password_confirmation']) ?><input name="password_confirmation" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label>
-                                <label><?= installer_e($messages['admin']['locale']) ?><select name="preferred_locale"><option value="en">English</option><option value="fr">Francais</option></select></label>
+                                <label><?= installer_e($messages['admin']['locale']) ?><select name="preferred_locale"><option value="en">English</option><option value="fr" <?= $adminForm['preferred_locale'] === 'fr' ? 'selected' : '' ?>>Français</option></select></label>
                             </div>
-                            <div class="actions"><button class="primary" type="submit"><?= installer_e($messages['admin']['submit']) ?></button></div>
+                            <div class="actions"><button class="primary" type="submit"><?= installer_e($messages['admin']['submit']) ?></button><?= installer_back_button($messages) ?></div>
                         </form>
                     <?php elseif ($step === 'review'): ?>
                         <?php installer_render_review($state, $messages); ?>
                         <form method="post" action="<?= installer_e($script) ?>" class="actions">
                             <input type="hidden" name="_token" value="<?= installer_e($token) ?>">
                             <input type="hidden" name="action" value="install">
-                            <button class="primary" type="submit"><?= installer_e($messages['review']['submit']) ?></button>
+                            <button class="primary" type="submit"><?= installer_e($messages['review']['submit']) ?></button><?= installer_back_button($messages) ?>
                         </form>
                     <?php elseif ($step === 'installed'): ?>
                         <div class="grid">
-                            <p><?= installer_e($messages['installed']['intro']) ?></p>
-                            <p><strong><?= installer_e($messages['installed']['lock']) ?>:</strong> <?= installer_e($lockPath) ?></p>
                             <div class="actions">
                                 <a class="button secondary" href="/"><?= installer_e($messages['installed']['home']) ?></a>
                                 <a class="button primary" href="/admin/login"><?= installer_e($messages['installed']['admin']) ?></a>
                             </div>
+                        </div>
+                    <?php elseif ($step === 'blocked'): ?>
+                        <div class="grid">
+                            <p><?= installer_e($messages['blocked']['restore']) ?> <code>storage/app/shelfvault/installed.lock</code></p>
+                            <p><?= installer_e($messages['blocked']['reinstall']) ?> <code>storage/app/shelfvault/allow-install</code></p>
                         </div>
                     <?php endif; ?>
                 </div>
@@ -1053,6 +1171,7 @@ function installer_step_title(array $messages, string $step): string
         'admin' => $messages['admin']['title'],
         'review' => $messages['review']['title'],
         'installed' => $messages['installed']['title'],
+        'blocked' => $messages['blocked']['title'],
         default => $messages['language']['title'],
     };
 }
@@ -1065,6 +1184,7 @@ function installer_step_intro(array $messages, string $step): string
         'admin' => $messages['admin']['intro'],
         'review' => $messages['review']['intro'],
         'installed' => $messages['installed']['intro'],
+        'blocked' => $messages['blocked']['intro'],
         default => $messages['language']['intro'],
     };
 }
@@ -1116,12 +1236,45 @@ function installer_badge(bool $passes, array $messages): string
 function installer_database_form(array $state): array
 {
     return array_merge([
-        'host' => '127.0.0.1',
-        'port' => '3306',
-        'database' => 'shelfvault',
-        'username' => 'shelfvault',
+        'host' => getenv('DB_HOST') ?: '127.0.0.1',
+        'port' => getenv('DB_PORT') ?: '3306',
+        'database' => getenv('DB_DATABASE') ?: 'shelfvault',
+        'username' => getenv('DB_USERNAME') ?: 'shelfvault',
         'password' => '',
     ], is_array($state['database_form'] ?? null) ? $state['database_form'] : []);
+}
+
+/**
+ * @return array<string, string>
+ */
+function installer_admin_form_input(array $input): array
+{
+    $form = [];
+
+    foreach (['app_name', 'app_url', 'login', 'email', 'preferred_locale'] as $field) {
+        $form[$field] = is_string($input[$field] ?? null) ? substr(trim($input[$field]), 0, 255) : '';
+    }
+
+    return $form;
+}
+
+/**
+ * @return array<string, string>
+ */
+function installer_admin_form(array $state): array
+{
+    return array_merge([
+        'app_name' => 'ShelfVault',
+        'app_url' => installer_detect_app_url(),
+        'login' => '',
+        'email' => '',
+        'preferred_locale' => installer_locale($state['locale'] ?? 'en'),
+    ], is_array($state['admin_form'] ?? null) ? $state['admin_form'] : []);
+}
+
+function installer_back_button(array $messages): string
+{
+    return '<button class="secondary" type="submit" name="action" value="back" formnovalidate>'.installer_e($messages['back']).'</button>';
 }
 
 function installer_render_review(array $state, array $messages): void
@@ -1134,26 +1287,26 @@ function installer_render_review(array $state, array $messages): void
         <section>
             <h2><?= installer_e($messages['review']['database']) ?></h2>
             <dl>
-                <div><dt>Host</dt><dd><?= installer_e((string) ($database['host'] ?? '')) ?>:<?= installer_e((string) ($database['port'] ?? '')) ?></dd></div>
-                <div><dt>Database</dt><dd><?= installer_e((string) ($database['database'] ?? '')) ?></dd></div>
-                <div><dt>User</dt><dd><?= installer_e((string) ($database['username'] ?? '')) ?></dd></div>
-                <div><dt>Password</dt><dd><?= installer_e($messages['review']['secret_saved']) ?></dd></div>
+                <div><dt><?= installer_e($messages['database']['host']) ?></dt><dd><?= installer_e((string) ($database['host'] ?? '')) ?>:<?= installer_e((string) ($database['port'] ?? '')) ?></dd></div>
+                <div><dt><?= installer_e($messages['database']['database']) ?></dt><dd><?= installer_e((string) ($database['database'] ?? '')) ?></dd></div>
+                <div><dt><?= installer_e($messages['database']['username']) ?></dt><dd><?= installer_e((string) ($database['username'] ?? '')) ?></dd></div>
+                <div><dt><?= installer_e($messages['database']['password']) ?></dt><dd><?= installer_e($messages['review']['secret_saved']) ?></dd></div>
             </dl>
         </section>
         <section>
             <h2><?= installer_e($messages['review']['admin']) ?></h2>
             <dl>
-                <div><dt>Login</dt><dd><?= installer_e((string) ($admin['login'] ?? '')) ?></dd></div>
-                <div><dt>Email</dt><dd><?= installer_e((string) ($admin['email'] ?? '')) ?></dd></div>
-                <div><dt>Password</dt><dd><?= installer_e($messages['review']['secret_saved']) ?></dd></div>
+                <div><dt><?= installer_e($messages['admin']['login']) ?></dt><dd><?= installer_e((string) ($admin['login'] ?? '')) ?></dd></div>
+                <div><dt><?= installer_e($messages['admin']['email']) ?></dt><dd><?= installer_e((string) ($admin['email'] ?? '')) ?></dd></div>
+                <div><dt><?= installer_e($messages['database']['password']) ?></dt><dd><?= installer_e($messages['review']['secret_saved']) ?></dd></div>
             </dl>
         </section>
         <section>
             <h2><?= installer_e($messages['review']['settings']) ?></h2>
             <dl>
-                <div><dt>APP_NAME</dt><dd><?= installer_e((string) ($settings['app_name'] ?? '')) ?></dd></div>
-                <div><dt>APP_URL</dt><dd><?= installer_e((string) ($settings['app_url'] ?? '')) ?></dd></div>
-                <div><dt>Locale</dt><dd><?= installer_e((string) ($settings['app_locale'] ?? '')) ?></dd></div>
+                <div><dt><?= installer_e($messages['admin']['app_name']) ?></dt><dd><?= installer_e((string) ($settings['app_name'] ?? '')) ?></dd></div>
+                <div><dt><?= installer_e($messages['admin']['app_url']) ?></dt><dd><?= installer_e((string) ($settings['app_url'] ?? '')) ?></dd></div>
+                <div><dt><?= installer_e($messages['admin']['locale']) ?></dt><dd><?= installer_e((string) ($settings['app_locale'] ?? '')) ?></dd></div>
             </dl>
         </section>
     </div>

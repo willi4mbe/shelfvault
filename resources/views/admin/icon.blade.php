@@ -24,6 +24,30 @@
             <path d="M5.5 10.5V20h13V10.5"></path>
             <path d="M9.5 20v-5h5v5"></path>
             @break
+        @case('menu')
+            <path d="M4 7h16M4 12h16M4 17h16"></path>
+            @break
+        @case('close')
+            <path d="m6 6 12 12M18 6 6 18"></path>
+            @break
+        @case('grid')
+            <rect x="4" y="4" width="6.5" height="7" rx="1"></rect><rect x="13.5" y="4" width="6.5" height="7" rx="1"></rect><rect x="4" y="13.5" width="6.5" height="7" rx="1"></rect><rect x="13.5" y="13.5" width="6.5" height="7" rx="1"></rect>
+            @break
+        @case('shelf')
+            <path d="M3 20h18"></path><path d="M5 5h3v15H5zM8 8h3v12H8zM14.5 6.5l2.9-.8L21 20h-3z"></path>
+            @break
+        @case('barcode')
+            <path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 9v6M11 9v6M13.5 9v6M16 9v6"></path>
+            @break
+        @case('eye')
+            <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"></path>
+            <circle cx="12" cy="12" r="2.75"></circle>
+            @break
+        @case('eye_off')
+            <path d="M9.9 5.8A8.7 8.7 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-3 3.6"></path>
+            <path d="M6.2 7.6A15.6 15.6 0 0 0 2.5 12S6 18.5 12 18.5a9 9 0 0 0 4.3-1.1"></path>
+            <path d="m4 4 16 16"></path>
+            @break
         @case('external_link')
             <path d="M14 5h5v5"></path>
             <path d="M10 14 19 5"></path>

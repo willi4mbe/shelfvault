@@ -45,7 +45,7 @@ return [
         'database' => 'Nom de la base',
         'username' => 'Utilisateur',
         'password' => 'Mot de passe',
-        'login' => 'Login',
+        'login' => 'Identifiant',
         'email' => 'Email',
         'password_confirmation' => 'Confirmation du mot de passe',
         'admin_language' => 'Langue de l’admin',

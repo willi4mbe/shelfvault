@@ -7,7 +7,6 @@ use App\Models\ItemLoan;
 use App\Services\Installer\InstallationState;
 use App\Support\AdminNavigation;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
 class AdminDashboardController extends Controller
@@ -16,10 +15,6 @@ class AdminDashboardController extends Controller
     {
         if (! $installationState->installed()) {
             return redirect()->to('/install.php');
-        }
-
-        if (! Auth::check()) {
-            return redirect()->route('login');
         }
 
         return view('admin.dashboard', [

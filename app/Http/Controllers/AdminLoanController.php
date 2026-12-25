@@ -10,7 +10,6 @@ use App\Services\Library\LibrarySettings;
 use App\Support\AdminNavigation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -134,10 +133,6 @@ class AdminLoanController extends Controller
     {
         if (! $installationState->installed()) {
             return redirect()->to('/install.php');
-        }
-
-        if (! Auth::check()) {
-            return redirect()->route('login');
         }
 
         abort_unless($librarySettings->loansEnabled(), 404);

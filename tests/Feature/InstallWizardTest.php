@@ -17,7 +17,7 @@ class InstallWizardTest extends TestCase
     {
         parent::setUp();
 
-        $this->defaultLockPath = storage_path('app/shelfvault/installed.lock');
+        $this->defaultLockPath = storage_path('framework/testing/default-installed.lock');
         $this->lockPath = storage_path('framework/testing/shelfvault-installed.lock');
 
         File::delete($this->defaultLockPath);
@@ -38,7 +38,7 @@ class InstallWizardTest extends TestCase
     {
         File::delete($this->defaultLockPath);
         File::delete($this->lockPath);
-        File::delete(storage_path('app/public/covers/test-cover.txt'));
+        File::delete(storage_path('app/public/covers/test-cover.png'));
 
         parent::tearDown();
     }
@@ -214,12 +214,70 @@ class InstallWizardTest extends TestCase
     {
         File::put($this->lockPath, now()->toIso8601String());
         File::ensureDirectoryExists(storage_path('app/public/covers'));
-        File::put(storage_path('app/public/covers/test-cover.txt'), 'cover-ok');
+        File::put(storage_path('app/public/covers/test-cover.png'), 'cover-ok');
 
-        $response = $this->get('/storage/covers/test-cover.txt')
+        $response = $this->get('/storage/covers/test-cover.png')
             ->assertOk();
 
         $this->assertSame('cover-ok', $response->streamedContent());
+    }
+
+    public function test_storage_fallback_only_serves_images(): void
+    {
+        File::put($this->lockPath, now()->toIso8601String());
+        File::ensureDirectoryExists(storage_path('app/public/covers'));
+
+        $this->get('/storage/covers')->assertNotFound();
+        $this->get('/storage/covers/page.html')->assertNotFound();
+    }
+
+    public function test_standalone_installer_stays_closed_when_only_the_lock_is_missing(): void
+    {
+        $fixtureRoot = $this->freshInstallFixtureRoot();
+        $env = 'APP_KEY=base64:'.base64_encode(random_bytes(32)).PHP_EOL;
+        File::put($fixtureRoot.'/.env', $env);
+
+        $port = $this->reserveLocalPort();
+        $process = new Process([PHP_BINARY, '-S', '127.0.0.1:'.$port, '-t', $fixtureRoot.'/public'], $fixtureRoot);
+        $process->setTimeout(15);
+        $process->start();
+
+        try {
+            [$status, $body] = $this->waitForHttpResponse('http://127.0.0.1:'.$port.'/install.php');
+
+            $this->assertSame(200, $status);
+            $this->assertStringContainsString('ShelfVault setup is closed', $body);
+            $this->assertStringNotContainsString('<form', $body);
+            $this->assertStringNotContainsString($fixtureRoot, $body);
+            $this->assertSame($env, File::get($fixtureRoot.'/.env'));
+        } finally {
+            $process->stop(0);
+            $this->removeDirectory($fixtureRoot);
+        }
+    }
+
+    public function test_installer_writes_special_characters_in_passwords_exactly(): void
+    {
+        $directory = storage_path('framework/testing/env-'.bin2hex(random_bytes(4)));
+        File::ensureDirectoryExists($directory);
+
+        // Load only the functions: the top of the file runs the installer itself.
+        $source = File::get(public_path('install.php'));
+        $functions = $directory.'/functions.php';
+        File::put($functions, "<?php\n".substr($source, (int) strpos($source, 'final class InstallerValidationException')));
+
+        try {
+            foreach (['ab$1cd', 'ab\\1cd', '${APP_NAME}', 'a"b\'c#d e', 'end\\', '$$x`y'] as $password) {
+                File::put($directory.'/.env', "APP_NAME=ShelfVault\nDB_PASSWORD=old\n");
+
+                $process = new Process([PHP_BINARY, '-r', 'require $argv[1]; installer_write_env($argv[2], ["DB_PASSWORD" => $argv[3]], installer_messages("en"));', $functions, $directory, $password]);
+                $process->mustRun();
+
+                $this->assertSame($password, \Dotenv\Dotenv::parse(File::get($directory.'/.env'))['DB_PASSWORD']);
+            }
+        } finally {
+            File::deleteDirectory($directory);
+        }
     }
 
     private function freshInstallFixtureRoot(bool $includeLaravel = false): string

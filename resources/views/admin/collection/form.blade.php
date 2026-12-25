@@ -40,6 +40,7 @@
         formatOptions: @js($formatOptions),
         titleSearchUrl: @js(route('admin.collection.metadata.search')),
         importUrl: @js(route('admin.collection.metadata.import')),
+        barcodeLookupUrl: @js(route('admin.collection.metadata.barcode.lookup')),
         labels: {
             choose: @js(__('admin.collection.lookup.choose')),
             searching: @js(__('admin.collection.lookup.searching')),
@@ -59,6 +60,18 @@
             coverRemoved: @js(__('admin.collection.metadata.cover_removed')),
             minutes: @js(__('admin.collection.unit.minutes')),
             close: @js(__('admin.collection.scanner.close')),
+            enterBarcodeToSearch: @js(__('admin.collection.lookup.enter_barcode_to_search')),
+            enterValidBarcode: @js(__('admin.collection.lookup.enter_valid_barcode')),
+            cameraUnavailable: @js(__('admin.collection.scanner.camera_unavailable')),
+            cameraPermissionDenied: @js(__('admin.collection.scanner.camera_permission_denied')),
+            barcodeDetected: @js(__('admin.collection.scanner.barcode_detected')),
+            manualEntryAvailable: @js(__('admin.collection.scanner.manual_entry_available')),
+            placeBarcodeInFrame: @js(__('admin.collection.scanner.place_barcode_in_frame')),
+            barcodeSourceUnavailable: @js(__('admin.collection.metadata.barcode_source_unavailable')),
+            cameraNeedsHttps: @js(__('admin.collection.scanner.camera_needs_https')),
+            cameraMissing: @js(__('admin.collection.scanner.camera_missing')),
+            cameraBusy: @js(__('admin.collection.scanner.camera_busy')),
+            requestTimeout: @js(__('admin.collection.lookup.timeout')),
         },
         typeLabels: {
             none: @js(__('admin.collection.create.choose_type')),
@@ -69,7 +82,7 @@
         },
     })"
     x-bind:style="'--media-accent: ' + currentAccent + ';'"
-    @keydown.escape.window="resultsOpen && closeResults()"
+    @keydown.escape.window="resultsOpen && closeResults(); scannerOpen && stopScanner()"
     @barcode-cover-preview.window="coverPath = $event.detail.path ?? coverPath; coverPreviewUrl = $event.detail.url ?? coverPreviewUrl;"
 >
     <div class="admin-media-hero px-5 py-5 sm:px-6 sm:py-6 lg:p-8">
@@ -103,7 +116,7 @@
         </div>
     </div>
 
-    <section class="sticky top-4 z-30">
+    <section class="admin-form-savebar">
         <div class="admin-media-hero px-4 py-4 sm:px-5">
             <div class="admin-media-actions justify-end">
                 <button type="submit" form="collection-form" class="admin-media-button admin-media-button-primary">
@@ -140,27 +153,37 @@
         <input type="hidden" name="remove_cover" :value="removeCover ? '1' : '0'">
 
         <section class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] xl:grid-cols-[minmax(0,1.05fr)_minmax(0,1.95fr)]">
-            <aside class="space-y-6">
+            <aside class="admin-form-aside space-y-6">
                 <section class="admin-media-section p-5 sm:p-6">
                     <div class="admin-media-section-header">
                         <span x-bind:class="'admin-icon-badge admin-icon-badge-' + currentChip">
                             @include('admin.icon', ['name' => 'search', 'class' => 'admin-icon'])
                         </span>
                         <h2 class="admin-media-section-label">
-                            {{ __('admin.collection.metadata.title_search') }}
+                            {{ __('admin.collection.metadata.find_item') }}
                         </h2>
                     </div>
 
                     <div class="mt-5 space-y-4">
+                        <button type="button" class="admin-media-button admin-media-button-primary w-full justify-center gap-2 !min-h-12 text-base" @click="openScanner()">
+                            @include('admin.icon', ['name' => 'barcode', 'class' => 'h-5 w-5'])
+                            {{ __('admin.collection.scanner.scan_barcode') }}
+                        </button>
+                        <div class="space-y-2">
+                            <label for="item-barcode" class="block text-sm font-semibold text-zinc-700">{{ __('admin.collection.fields.barcode') }}</label>
+                            <div class="flex gap-2">
+                                <input id="item-barcode" type="text" name="barcode" x-model="barcode" @input="clearBarcodeState()" @keydown.enter.prevent="searchBarcode()" inputmode="numeric" autocomplete="off" class="{{ $commonInputClass }} min-w-0 flex-1">
+                                <button type="button" class="admin-media-button admin-media-button-secondary shrink-0 disabled:opacity-60" @click="searchBarcode()" :disabled="barcodeBusy">
+                                    @include('admin.icon', ['name' => 'search', 'class' => 'h-5 w-5'])
+                                    <span class="sr-only">{{ __('admin.collection.lookup.search_by_barcode') }}</span>
+                                </button>
+                            </div>
+                            <p x-cloak x-show="barcodeMessage" x-text="barcodeMessage" role="status" aria-live="polite" class="text-sm font-semibold text-zinc-700"></p>
+                        </div>
                         <p class="text-sm leading-6 text-zinc-600">
                             {{ __('admin.collection.metadata.search_by_title_help') }}
                         </p>
 
-                        <div class="space-y-1 text-xs leading-5 text-zinc-500">
-                            <p x-cloak x-show="titleBusy" x-text="titleMessage" aria-live="polite"></p>
-                            <p x-cloak x-show="!titleBusy && titleMessage" x-text="titleMessage" aria-live="polite"></p>
-                            <p x-cloak x-show="!titleBusy && importNotice" x-text="importNotice" aria-live="polite"></p>
-                        </div>
                     </div>
                 </section>
 
@@ -260,10 +283,17 @@
                             <span>{{ __('admin.collection.fields.is_favorite') }}</span>
                         </label>
 
+                        @if ($mode === 'create')
+                            <label class="flex items-center gap-3 rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm font-semibold text-zinc-700">
+                                <input type="checkbox" name="wishlist" value="1" @checked((bool) old('wishlist', $wishlist ?? false)) class="h-4 w-4 rounded border-zinc-300 text-zinc-950 focus:ring-zinc-500">
+                                <span>{{ __('admin.wishlist.add') }}</span>
+                            </label>
+                        @endif
+
                         <div class="space-y-2 md:col-span-2">
-                            <span class="text-sm font-semibold text-zinc-700">{{ __('admin.collection.fields.title') }}</span>
+                            <label for="item-title" class="text-sm font-semibold text-zinc-700">{{ __('admin.collection.fields.title') }}</label>
                             <div class="flex flex-col gap-2 sm:flex-row">
-                                <input type="text" name="title" x-model="title" @input="closeResults(); clearTitleState()" @keydown.enter.prevent="searchTitle()" class="{{ $commonInputClass }} sm:flex-1">
+                                <input id="item-title" type="text" name="title" x-model="title" enterkeyhint="search" @input="closeResults(); clearTitleState()" @keydown.enter.prevent="searchTitle()" class="{{ $commonInputClass }} sm:flex-1">
                                 <button
                                     type="button"
                                     class="admin-media-button admin-media-button-primary justify-center sm:min-w-36"
@@ -273,6 +303,11 @@
                                     {{ __('admin.collection.lookup.search') }}
                                 </button>
                             </div>
+                            <div class="space-y-1 text-xs leading-5 text-zinc-500">
+                            <p x-cloak x-show="titleBusy" x-text="titleMessage" aria-live="polite"></p>
+                            <p x-cloak x-show="!titleBusy && titleMessage" x-text="titleMessage" aria-live="polite"></p>
+                            <p x-cloak x-show="!titleBusy && importNotice" x-text="importNotice" aria-live="polite"></p>
+                        </div>
                         </div>
 
                         <label class="block space-y-2">
@@ -325,11 +360,6 @@
                         <label class="block space-y-2">
                             <span class="text-sm font-semibold text-zinc-700">{{ __('admin.collection.fields.region') }}</span>
                             <input type="text" name="region" value="{{ old('region', $item->region) }}" class="{{ $commonInputClass }}">
-                        </label>
-
-                        <label class="block space-y-2">
-                            <span class="text-sm font-semibold text-zinc-700">{{ __('admin.collection.fields.barcode') }}</span>
-                            <input type="text" name="barcode" x-model="barcode" @input="clearBarcodeState()" class="{{ $commonInputClass }}">
                         </label>
 
                         @if ($locationsEnabled ?? true)
@@ -535,7 +565,7 @@
 
     <div
         x-cloak
-        x-show="resultsOpen && resultsScope === 'title'"
+        x-show="resultsOpen"
         x-transition.opacity
         class="fixed inset-0 z-50 grid place-items-center bg-black/72 px-3 py-4 backdrop-blur-sm sm:p-6"
         x-on:click.self="closeResults()"
@@ -584,11 +614,11 @@
                                         </div>
 
                                         <p x-cloak x-show="candidate.original_title && candidate.original_title !== candidate.title" class="truncate text-xs text-white/50" x-text="candidate.original_title"></p>
-                                        <p x-cloak x-show="candidate.platforms && candidate.platforms.length" class="truncate text-xs text-white/50" x-text="candidate.platforms.join(', ')"></p>
+                                        <p x-cloak x-show="candidate.platforms && candidate.platforms.length" class="truncate text-xs text-white/50" x-text="(candidate.platforms ?? []).join(', ')"></p>
                                         <p x-cloak x-show="candidate.min_players || candidate.max_players || candidate.play_time_minutes" class="truncate text-xs text-white/50" x-text="[candidate.min_players && candidate.max_players ? `${candidate.min_players}-${candidate.max_players}` : '', candidate.play_time_minutes ? `${candidate.play_time_minutes} ${labels.minutes}` : '', candidate.age_rating].filter(Boolean).join(' / ')"></p>
                                         <p x-cloak x-show="candidate.developer || candidate.publisher || candidate.designer" class="truncate text-xs text-white/50" x-text="[candidate.developer || candidate.designer, candidate.publisher].filter(Boolean).join(' / ')"></p>
-                                        <p x-cloak x-show="candidate.categories && candidate.categories.length" class="truncate text-xs text-white/50" x-text="candidate.categories.join(', ')"></p>
-                                        <p x-cloak x-show="candidate.mechanisms && candidate.mechanisms.length" class="truncate text-xs text-white/50" x-text="candidate.mechanisms.join(', ')"></p>
+                                        <p x-cloak x-show="candidate.categories && candidate.categories.length" class="truncate text-xs text-white/50" x-text="(candidate.categories ?? []).join(', ')"></p>
+                                        <p x-cloak x-show="candidate.mechanisms && candidate.mechanisms.length" class="truncate text-xs text-white/50" x-text="(candidate.mechanisms ?? []).join(', ')"></p>
                                     </div>
 
                                     <p x-cloak x-show="candidate.overview" class="line-clamp-3 text-xs leading-5 text-white/62" x-text="candidate.overview"></p>
@@ -624,4 +654,33 @@
             </div>
         </div>
     </div>
+
+        <div
+            x-cloak
+            x-show="scannerOpen"
+            x-transition.opacity
+            class="fixed inset-0 z-50 grid place-items-center bg-black/72 px-3 py-4 backdrop-blur-sm sm:p-6"
+            x-on:click.self="stopScanner()"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="barcode-scanner-title"
+        >
+            <div class="admin-results-modal w-full max-w-lg overflow-hidden">
+                <div class="flex items-center justify-between gap-4 border-b border-white/10 px-4 py-4 sm:px-5">
+                    <h3 id="barcode-scanner-title" class="text-base font-semibold text-white">{{ __('admin.collection.scanner.scan_barcode') }}</h3>
+                    <button type="button" x-ref="scannerClose" class="library-icon-button shrink-0" @click="stopScanner()" :aria-label="labels.close" :title="labels.close">
+                        <span aria-hidden="true" class="text-xl leading-none">&times;</span>
+                    </button>
+                </div>
+                <div class="space-y-3 p-4 sm:p-5">
+                    <div class="admin-media-scanner-video-shell">
+                        <video x-ref="scannerVideo" class="admin-media-scanner-video" muted playsinline></video>
+                        <div class="admin-media-scanner-frame" aria-hidden="true"></div>
+                    </div>
+                    <p x-cloak x-show="scannerError" x-text="scannerError" role="alert" class="text-sm font-semibold text-rose-300"></p>
+                    <p x-text="scannerMessage" role="status" aria-live="polite" class="text-sm text-white/70"></p>
+                    <button type="button" x-cloak x-show="scannerTorchAvailable" @click="toggleTorch()" x-bind:aria-pressed="scannerTorchOn.toString()" class="admin-media-button admin-media-button-secondary w-full justify-center">{{ __('admin.collection.scanner.torch') }}</button>
+                </div>
+            </div>
+        </div>
 </section>

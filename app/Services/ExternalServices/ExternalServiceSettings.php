@@ -4,12 +4,41 @@ namespace App\Services\ExternalServices;
 
 use App\Models\ExternalServiceSetting;
 use Illuminate\Contracts\Encryption\DecryptException;
-use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Crypt;
 use Throwable;
 
 class ExternalServiceSettings
 {
+    /** @var array<string, ExternalServiceSetting>|null */
+    private ?array $loaded = null;
+
+    public function flush(): void
+    {
+        $this->loaded = null;
+    }
+
+    /** A provider that was never switched off is allowed; credentials are checked separately. */
+    public function isEnabled(string $service): bool
+    {
+        $stored = $this->get($service, 'enabled');
+
+        return $stored === null || filter_var($stored, FILTER_VALIDATE_BOOL);
+    }
+
+    /**
+     * The secret saved from the admin only. Values that come from .env are never returned here.
+     */
+    public function storedSecret(string $service, string $key): ?string
+    {
+        try {
+            $setting = $this->find($service, $key);
+
+            return $setting?->is_secret ? $this->normalize($setting->resolvedValue()) : null;
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
     public function get(string $service, string $key, mixed $fallback = null): ?string
     {
         return $this->resolve($service, $key, $fallback, false);
@@ -48,6 +77,8 @@ class ExternalServiceSettings
             ->where('service', $service)
             ->where('key', $key)
             ->delete();
+
+        $this->flush();
     }
 
     /**
@@ -74,28 +105,27 @@ class ExternalServiceSettings
     public function hasStoredValue(string $service, string $key): bool
     {
         try {
-            return ExternalServiceSetting::query()
-                ->where('service', $service)
-                ->where('key', $key)
-                ->where(function ($query): void {
-                    $query->whereNotNull('value')
-                        ->orWhereNotNull('encrypted_value');
-                })
-                ->exists();
+            $setting = $this->find($service, $key);
+
+            return $setting !== null && ($setting->value !== null || $setting->encrypted_value !== null);
         } catch (Throwable) {
             return false;
         }
     }
 
+    private function find(string $service, string $key): ?ExternalServiceSetting
+    {
+        $this->loaded ??= ExternalServiceSetting::query()->get()
+            ->keyBy(fn (ExternalServiceSetting $setting): string => $setting->service.'|'.$setting->key)
+            ->all();
+
+        return $this->loaded[$service.'|'.$key] ?? null;
+    }
+
     private function resolve(string $service, string $key, mixed $fallback, bool $secret): ?string
     {
         try {
-            $setting = ExternalServiceSetting::query()
-                ->where('service', $service)
-                ->where('key', $key)
-                ->first();
-        } catch (QueryException) {
-            return $this->normalize($fallback);
+            $setting = $this->find($service, $key);
         } catch (Throwable) {
             return $this->normalize($fallback);
         }

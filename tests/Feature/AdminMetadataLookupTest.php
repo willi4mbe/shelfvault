@@ -26,7 +26,7 @@ class AdminMetadataLookupTest extends TestCase
     {
         parent::setUp();
 
-        $this->defaultLockPath = storage_path('app/shelfvault/installed.lock');
+        $this->defaultLockPath = storage_path('framework/testing/default-installed.lock');
         $this->databasePath = storage_path('framework/testing/shelfvault-metadata.sqlite');
         $this->lockPath = storage_path('framework/testing/shelfvault-metadata.lock');
 
@@ -638,7 +638,7 @@ class AdminMetadataLookupTest extends TestCase
             'https://boardgamegeek.com/xmlapi2/thing*' => Http::response($this->bggThingPayload(), 200, [
                 'Content-Type' => 'application/xml',
             ]),
-            'https://cf.geekdo-images.com/catan.jpg' => Http::response('cover-bytes', 200, [
+            'https://cf.geekdo-images.com/catan.jpg' => Http::response($this->jpegBytes(), 200, [
                 'Content-Type' => 'image/jpeg',
             ]),
         ]);
@@ -700,7 +700,7 @@ class AdminMetadataLookupTest extends TestCase
                     ],
                 ],
             ], 200),
-            'https://cf.geekdo-images.com/catan.jpg' => Http::response('cover-bytes', 200, [
+            'https://cf.geekdo-images.com/catan.jpg' => Http::response($this->jpegBytes(), 200, [
                 'Content-Type' => 'image/jpeg',
             ]),
         ]);
@@ -741,7 +741,7 @@ class AdminMetadataLookupTest extends TestCase
                 'Content-Type' => 'application/xml',
             ]),
             'https://translation.googleapis.com/language/translate/v2*' => Http::response([], 500),
-            'https://cf.geekdo-images.com/catan.jpg' => Http::response('cover-bytes', 200, [
+            'https://cf.geekdo-images.com/catan.jpg' => Http::response($this->jpegBytes(), 200, [
                 'Content-Type' => 'image/jpeg',
             ]),
         ]);
@@ -776,7 +776,7 @@ class AdminMetadataLookupTest extends TestCase
                 'Content-Type' => 'application/xml',
             ]),
             'https://translation.googleapis.com/language/translate/v2*' => Http::response([], 500),
-            'https://cf.geekdo-images.com/catan.jpg' => Http::response('cover-bytes', 200, [
+            'https://cf.geekdo-images.com/catan.jpg' => Http::response($this->jpegBytes(), 200, [
                 'Content-Type' => 'image/jpeg',
             ]),
         ]);
@@ -1015,7 +1015,7 @@ class AdminMetadataLookupTest extends TestCase
                     ],
                 ],
             ], 200),
-            'https://image.tmdb.org/t/p/w500/matrix.jpg' => Http::response('poster-bytes', 200, [
+            'https://image.tmdb.org/t/p/w500/matrix.jpg' => Http::response($this->jpegBytes(), 200, [
                 'Content-Type' => 'image/jpeg',
             ]),
         ]);
@@ -1138,7 +1138,7 @@ class AdminMetadataLookupTest extends TestCase
                     ],
                 ],
             ], 200),
-            'https://image.tmdb.org/t/p/w500/expanse.jpg' => Http::response('poster-bytes', 200, [
+            'https://image.tmdb.org/t/p/w500/expanse.jpg' => Http::response($this->jpegBytes(), 200, [
                 'Content-Type' => 'image/jpeg',
             ]),
         ]);
@@ -1198,7 +1198,7 @@ class AdminMetadataLookupTest extends TestCase
 
         Http::fake([
             'https://api.igdb.com/v4/games' => Http::response([$this->igdbGamePayload()], 200),
-            'https://images.igdb.com/igdb/image/upload/t_cover_big/co1234.jpg' => Http::response('cover-bytes', 200, [
+            'https://images.igdb.com/igdb/image/upload/t_cover_big/co1234.jpg' => Http::response($this->jpegBytes(), 200, [
                 'Content-Type' => 'image/jpeg',
             ]),
         ]);
@@ -1248,7 +1248,7 @@ class AdminMetadataLookupTest extends TestCase
 
         Http::fake([
             'https://api.igdb.com/v4/games' => Http::response([$this->igdbGamePayload()], 200),
-            'https://images.igdb.com/igdb/image/upload/t_cover_big/co1234.jpg' => Http::response('cover-bytes', 200, [
+            'https://images.igdb.com/igdb/image/upload/t_cover_big/co1234.jpg' => Http::response($this->jpegBytes(), 200, [
                 'Content-Type' => 'image/jpeg',
             ]),
         ]);
@@ -1290,7 +1290,7 @@ class AdminMetadataLookupTest extends TestCase
                     ],
                 ],
             ], 200),
-            'https://images.igdb.com/igdb/image/upload/t_cover_big/co1234.jpg' => Http::response('cover-bytes', 200, [
+            'https://images.igdb.com/igdb/image/upload/t_cover_big/co1234.jpg' => Http::response($this->jpegBytes(), 200, [
                 'Content-Type' => 'image/jpeg',
             ]),
         ]);
@@ -1326,7 +1326,7 @@ class AdminMetadataLookupTest extends TestCase
 
         Http::fake([
             'https://api.igdb.com/v4/games' => Http::response([$this->igdbGamePayload()], 200),
-            'https://images.igdb.com/igdb/image/upload/t_cover_big/co1234.jpg' => Http::response('cover-bytes', 200, [
+            'https://images.igdb.com/igdb/image/upload/t_cover_big/co1234.jpg' => Http::response($this->jpegBytes(), 200, [
                 'Content-Type' => 'image/jpeg',
             ]),
         ]);
@@ -1671,5 +1671,13 @@ XML;
     </item>
 </items>
 XML;
+    }
+
+    private function jpegBytes(): string
+    {
+        // Keep the fake in a variable: its temporary file is deleted with the object.
+        $image = \Illuminate\Http\UploadedFile::fake()->image('cover.jpg', 20, 30);
+
+        return (string) file_get_contents($image->getPathname());
     }
 }

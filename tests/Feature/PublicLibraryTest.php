@@ -22,7 +22,7 @@ class PublicLibraryTest extends TestCase
     {
         parent::setUp();
 
-        $this->defaultLockPath = storage_path('app/shelfvault/installed.lock');
+        $this->defaultLockPath = storage_path('framework/testing/default-installed.lock');
         $this->databasePath = storage_path('framework/testing/shelfvault-public.sqlite');
         $this->lockPath = storage_path('framework/testing/shelfvault-public.lock');
 
@@ -89,11 +89,11 @@ class PublicLibraryTest extends TestCase
             ->assertDontSee(route('library.type', 'board_game'), false);
     }
 
-    public function test_public_home_limits_recent_items_to_six_newest_items(): void
+    public function test_public_home_limits_recent_items_to_twelve_newest_items(): void
     {
         app(LibrarySettings::class)->setEnabledTypes(['film']);
 
-        foreach (range(1, 7) as $day) {
+        foreach (range(1, 13) as $day) {
             Item::factory()->film()->create([
                 'title' => 'Recent Film '.$day,
                 'created_at' => now()->subDays($day),
@@ -103,19 +103,12 @@ class PublicLibraryTest extends TestCase
         $this->get(route('library.home'))
             ->assertOk()
             ->assertViewHas('recentItems', function ($items): bool {
-                return $items->count() === 6
-                    && $items->pluck('title')->all() === [
-                        'Recent Film 1',
-                        'Recent Film 2',
-                        'Recent Film 3',
-                        'Recent Film 4',
-                        'Recent Film 5',
-                        'Recent Film 6',
-                    ];
+                return $items->count() === 12
+                    && $items->pluck('title')->all() === array_map(static fn (int $day): string => 'Recent Film '.$day, range(1, 12));
             })
             ->assertSee('Recent Film 1')
-            ->assertSee('Recent Film 6')
-            ->assertDontSee('Recent Film 7');
+            ->assertSee('Recent Film 12')
+            ->assertDontSee('Recent Film 13');
     }
 
     public function test_public_home_limits_active_loans_to_six_oldest_loans_first(): void
@@ -273,6 +266,7 @@ class PublicLibraryTest extends TestCase
 
         $item = Item::factory()->film()->loaned()->create(['title' => 'Blade Runner']);
         ItemLoan::factory()->active()->for($item)->create(['borrower_name' => 'Alex']);
+        $settings->setGuestsSeePrivateDetails(true);
 
         $this->get(route('library.home'))
             ->assertOk()
@@ -320,6 +314,7 @@ class PublicLibraryTest extends TestCase
     {
         app()->setLocale('fr');
         app(LibrarySettings::class)->setEnabledTypes(['film']);
+        app(LibrarySettings::class)->setGuestsSeePrivateDetails(true);
 
         $item = Item::factory()->film()->loaned()->create([
             'title' => 'Furiosa — Une saga Mad Max',
@@ -354,7 +349,7 @@ class PublicLibraryTest extends TestCase
             ->assertSee('normal')
             ->assertSee('test')
             ->assertSee('maison')
-            ->assertSee('2026-04-08')
+            ->assertSee(\Carbon\Carbon::parse('2026-04-08')->locale(app()->getLocale())->isoFormat('LL'))
             ->assertSee(__('library.detail.metadata'))
             ->assertSee('Warner Bros. Pictures')
             ->assertSee('786892')
@@ -593,5 +588,52 @@ class PublicLibraryTest extends TestCase
             ->assertSee('Très bon')
             ->assertDontSee('Possédé')
             ->assertDontSee('Very Good');
+    }
+
+    public function test_private_details_are_hidden_from_guests_by_default(): void
+    {
+        $item = $this->itemWithPrivateDetails();
+
+        foreach ([route('library.home'), route('library.loans'), route('library.items.show', $item)] as $url) {
+            $this->get($url)
+                ->assertOk()
+                ->assertSee('Shared Film')
+                ->assertSee(__('library.badges.loaned'))
+                ->assertDontSee('Secret Borrower')
+                ->assertDontSee('Secret note')
+                ->assertDontSee('Secret shelf');
+        }
+    }
+
+    public function test_private_details_are_visible_to_the_signed_in_admin(): void
+    {
+        $item = $this->itemWithPrivateDetails();
+        $admin = User::query()->create([
+            'name' => 'Admin',
+            'login' => 'admin',
+            'email' => 'admin@example.test',
+            'password' => 'correct-horse-battery',
+            'preferred_locale' => 'en',
+        ]);
+
+        $this->actingAs($admin)->get(route('library.items.show', $item))
+            ->assertOk()
+            ->assertSee('Secret Borrower')
+            ->assertSee('Secret note')
+            ->assertSee('Secret shelf');
+
+        $this->actingAs($admin)->get(route('library.loans'))->assertSee('Secret Borrower');
+    }
+
+    private function itemWithPrivateDetails(): Item
+    {
+        $item = Item::factory()->film()->loaned()->create([
+            'title' => 'Shared Film',
+            'personal_notes' => 'Secret note',
+            'location' => 'Secret shelf',
+        ]);
+        ItemLoan::factory()->active()->for($item)->create(['borrower_name' => 'Secret Borrower']);
+
+        return $item;
     }
 }

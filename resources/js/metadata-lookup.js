@@ -1,3 +1,5 @@
+import { isValidBarcode } from './barcode.js';
+
 function isPermissionError(error) {
     const name = error?.name ?? '';
 
@@ -149,6 +151,10 @@ export function metadataLookup(config = {}) {
             barcodeDetected: config.labels?.barcodeDetected ?? '',
             manualEntryAvailable: config.labels?.manualEntryAvailable ?? '',
             placeBarcodeInFrame: config.labels?.placeBarcodeInFrame ?? '',
+            cameraNeedsHttps: config.labels?.cameraNeedsHttps ?? '',
+            cameraMissing: config.labels?.cameraMissing ?? '',
+            cameraBusy: config.labels?.cameraBusy ?? '',
+            requestTimeout: config.labels?.requestTimeout ?? '',
             minutes: config.labels?.minutes ?? '',
             scan: config.labels?.scan ?? '',
             scanBarcode: config.labels?.scanBarcode ?? '',
@@ -191,7 +197,9 @@ export function metadataLookup(config = {}) {
         scannerBusy: false,
         scannerError: '',
         scannerMessage: '',
-        scannerReader: null,
+        scannerTorchAvailable: false,
+        scannerTorchOn: false,
+        scannerReturnFocus: null,
         scannerControls: null,
         scannerCloseTimer: null,
         scannerSessionId: 0,
@@ -595,7 +603,7 @@ export function metadataLookup(config = {}) {
                 this.titleMessage = this.labels.searchError;
             }
         },
-        async searchBarcode({ barcode = null, force = false, source = 'manual' } = {}) {
+        async searchBarcode({ barcode = null, source = 'manual' } = {}) {
             this.clearBarcodeState();
             this.closeResults();
 
@@ -607,18 +615,13 @@ export function metadataLookup(config = {}) {
                 return;
             }
 
-            if (!/^\d+$/.test(candidate)) {
+            if (!isValidBarcode(candidate)) {
                 this.barcodeMessage = this.labels.enterValidBarcode;
                 return;
             }
 
             if (!this.barcodeLookupUrl) {
                 this.barcodeMessage = this.labels.barcodeSourceUnavailable;
-                return;
-            }
-
-            if (!force && candidate.length < 8) {
-                this.barcodeMessage = this.labels.enterValidBarcode;
                 return;
             }
 
@@ -629,6 +632,7 @@ export function metadataLookup(config = {}) {
 
             try {
                 const response = await fetch(this.barcodeLookupUrl, {
+                    signal: AbortSignal.timeout(25000),
                     method: 'POST',
                     headers: jsonHeaders(csrfToken),
                     body: JSON.stringify({
@@ -663,7 +667,7 @@ export function metadataLookup(config = {}) {
                 }
             } catch (error) {
                 this.barcodeBusy = false;
-                this.barcodeMessage = this.labels.searchError;
+                this.barcodeMessage = error?.name === 'TimeoutError' ? this.labels.requestTimeout : this.labels.searchError;
             }
         },
         chooseCandidate(candidate) {
@@ -840,7 +844,9 @@ export function metadataLookup(config = {}) {
 
             const sessionId = ++this.scannerSessionId;
             this.clearScannerCandidate();
+            this.scannerReturnFocus = document.activeElement;
             this.scannerOpen = true;
+            this.$nextTick?.(() => this.$refs.scannerClose?.focus());
             this.scannerBusy = true;
             this.scannerError = '';
             this.scannerMessage = this.labels.placeBarcodeInFrame;
@@ -854,66 +860,58 @@ export function metadataLookup(config = {}) {
             });
         },
         async startScanner(sessionId) {
-            if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+            if (!window.isSecureContext) {
+                this.failScanner(new Error('insecure-context'));
+                return;
+            }
+
+            if (!navigator.mediaDevices?.getUserMedia) {
                 this.failScanner(new Error('camera-unavailable'));
                 return;
             }
 
-            try {
-                const { BrowserMultiFormatReader } = await import('@zxing/browser');
+            const isActive = () => this.scannerOpen && sessionId === this.scannerSessionId;
 
-                if (!this.scannerOpen || sessionId !== this.scannerSessionId) {
+            try {
+                const { startBarcodeCamera } = await import('./barcode-camera.js');
+
+                if (!isActive()) {
                     return;
                 }
 
-                const videoElement = this.$refs.scannerVideo;
+                const controls = await startBarcodeCamera(this.$refs.scannerVideo, (code) => {
+                    if (isActive()) {
+                        this.registerScanCandidate(code);
+                    }
+                }, isActive);
 
-                if (!videoElement) {
-                    throw new Error('scanner-missing');
+                if (!isActive()) {
+                    controls?.stop();
+                    return;
                 }
 
-                this.scannerReader = new BrowserMultiFormatReader();
-                this.scannerControls = await this.scannerReader.decodeFromVideoDevice(
-                    undefined,
-                    videoElement,
-                    (result, error, controls) => {
-                        if (sessionId !== this.scannerSessionId) {
-                            if (controls?.stop) {
-                                controls.stop();
-                            }
-
-                            return;
-                        }
-
-                        if (controls) {
-                            this.scannerControls = controls;
-                        }
-
-                        if (result) {
-                            this.registerScanCandidate(result.getText());
-                            return;
-                        }
-
-                        if (error && this.isFatalScannerError(error)) {
-                            this.failScanner(error);
-                        }
-                    }
-                );
-
+                this.scannerControls = controls;
+                this.scannerTorchAvailable = Boolean(controls?.hasTorch);
                 this.scannerBusy = false;
             } catch (error) {
-                this.failScanner(error);
+                if (isActive()) {
+                    this.failScanner(error);
+                }
             }
         },
-        isFatalScannerError(error) {
-            const name = error?.name ?? '';
-
-            return ['NotAllowedError', 'PermissionDeniedError', 'SecurityError'].includes(name);
+        async toggleTorch() {
+            try {
+                await this.scannerControls?.setTorch(!this.scannerTorchOn);
+                this.scannerTorchOn = !this.scannerTorchOn;
+            } catch {
+                this.scannerTorchAvailable = false;
+            }
         },
         registerScanCandidate(code) {
             const normalized = String(code ?? '').trim();
 
-            if (normalized === '') {
+            // Blurry frames can produce a wrong number, so a code must be valid and read several times.
+            if (!isValidBarcode(normalized)) {
                 return;
             }
 
@@ -934,7 +932,7 @@ export function metadataLookup(config = {}) {
                 this.scannerPendingTimer = null;
             }, 1200);
 
-            if (this.scannerPendingCount < 2) {
+            if (this.scannerPendingCount < 3) {
                 this.scannerMessage = this.labels.barcodeDetected;
                 return;
             }
@@ -949,11 +947,12 @@ export function metadataLookup(config = {}) {
             }
 
             this.barcode = code;
+            navigator.vibrate?.(60);
             this.scannerError = '';
             this.scannerMessage = this.labels.barcodeDetected;
             this.clearScannerCandidate();
             this.stopScanner(true, true);
-            this.searchBarcode({ barcode: code, force: true, source: 'scan' });
+            this.searchBarcode({ barcode: code, source: 'scan' });
 
             this.scannerCloseTimer = window.setTimeout(() => {
                 if (this.scannerSessionId !== sessionAfterResult) {
@@ -968,7 +967,12 @@ export function metadataLookup(config = {}) {
             this.scannerBusy = false;
             this.scannerError = isPermissionError(error)
                 ? this.labels.cameraPermissionDenied
-                : this.labels.cameraUnavailable;
+                : ({
+                    'insecure-context': this.labels.cameraNeedsHttps,
+                    NotFoundError: this.labels.cameraMissing,
+                    OverconstrainedError: this.labels.cameraMissing,
+                    NotReadableError: this.labels.cameraBusy,
+                }[error?.message === 'insecure-context' ? 'insecure-context' : error?.name] || this.labels.cameraUnavailable);
             this.scannerMessage = this.labels.manualEntryAvailable;
             this.clearScannerCandidate();
             this.stopScanner(true, true);
@@ -985,18 +989,17 @@ export function metadataLookup(config = {}) {
                 this.scannerControls.stop();
             }
 
-            if (this.scannerReader?.reset) {
-                this.scannerReader.reset();
-            }
-
             stopMediaStream(this.$refs?.scannerVideo);
 
             this.scannerControls = null;
-            this.scannerReader = null;
+            this.scannerTorchAvailable = false;
+            this.scannerTorchOn = false;
             this.scannerBusy = false;
 
             if (!keepOpen) {
                 this.scannerOpen = false;
+                this.scannerReturnFocus?.focus?.();
+                this.scannerReturnFocus = null;
             }
 
             if (!keepMessage) {

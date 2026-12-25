@@ -151,6 +151,36 @@
                             @error('library_visibility')
                                 <span class="mt-2 block text-xs font-medium text-rose-700">{{ $message }}</span>
                             @enderror
+
+                            <label class="mt-3 flex items-start justify-between gap-4 border-t border-zinc-200 pt-3">
+                                <span class="min-w-0">
+                                    <span class="block text-sm font-semibold text-zinc-900">{{ __('admin.settings.visibility.private_details_title') }}</span>
+                                    <span class="mt-1 block text-xs leading-5 text-zinc-500">{{ __('admin.settings.visibility.private_details_help') }}</span>
+                                </span>
+                                <input type="hidden" name="guest_private_details" value="0">
+                                <input
+                                    type="checkbox"
+                                    name="guest_private_details"
+                                    value="1"
+                                    @checked((bool) old('guest_private_details', $guestPrivateDetails))
+                                    class="mt-1 h-4 w-4 rounded border-zinc-300 text-zinc-950 focus:ring-zinc-500"
+                                >
+                            </label>
+
+                            <label class="mt-3 flex items-start justify-between gap-4 border-t border-zinc-200 pt-3">
+                                <span class="min-w-0">
+                                    <span class="block text-sm font-semibold text-zinc-900">{{ __('admin.settings.visibility.wishlist_title') }}</span>
+                                    <span class="mt-1 block text-xs leading-5 text-zinc-500">{{ __('admin.settings.visibility.wishlist_help') }}</span>
+                                </span>
+                                <input type="hidden" name="wishlist_public" value="0">
+                                <input
+                                    type="checkbox"
+                                    name="wishlist_public"
+                                    value="1"
+                                    @checked((bool) old('wishlist_public', $wishlistPublic))
+                                    class="mt-1 h-4 w-4 rounded border-zinc-300 text-zinc-950 focus:ring-zinc-500"
+                                >
+                            </label>
                         </div>
 
                         <div class="mt-4 rounded-xl border border-zinc-200 bg-white/85 px-3 py-3">
@@ -462,6 +492,11 @@
                                                 $isCompactField = $integration['key'] === 'tmdb' && in_array($field['key'], ['language', 'region'], true);
                                             @endphp
 
+                                            @if ($field['secret'])
+                                                @include('admin.settings.secret-field', ['service' => $integration['key'], 'field' => $field, 'wrapperClass' => 'sm:col-span-2 lg:col-span-1'])
+                                                @continue
+                                            @endif
+
                                             <label class="block min-w-0 space-y-1 {{ $isCompactField ? '' : ($integration['key'] === 'tmdb' ? 'sm:col-span-2 lg:col-span-1' : '') }}">
                                                 <span class="block truncate text-[0.66rem] font-semibold uppercase tracking-[0.14em] text-zinc-500">{{ $field['label'] }}</span>
 
@@ -472,10 +507,10 @@
                                                     </select>
                                                 @else
                                                     <input
-                                                        type="{{ $field['secret'] ? 'password' : 'text' }}"
+                                                        type="text"
                                                         name="settings[{{ $field['key'] }}]"
-                                                        value="{{ $field['secret'] ? '' : old('settings.'.$field['key'], $field['value']) }}"
-                                                        placeholder="{{ $field['secret'] && $field['configured'] ? __('admin.settings.secret_configured_placeholder') : $field['placeholder'] }}"
+                                                        value="{{ old('settings.'.$field['key'], $field['value']) }}"
+                                                        placeholder="{{ $field['placeholder'] }}"
                                                         autocomplete="off"
                                                         x-bind:disabled="! providerEnabled"
                                                         class="h-9 w-full min-w-0 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 text-sm font-medium text-zinc-950 outline-none transition placeholder:text-zinc-400 focus:border-zinc-400 focus:bg-white focus:ring-4 focus:ring-zinc-100 {{ $isCompactField ? 'text-center' : '' }}"
@@ -493,7 +528,8 @@
                                         @if ($integration['testable'])
                                             <button
                                                 type="submit"
-                                                form="test-{{ $integration['key'] }}"
+                                                name="test_after_save"
+                                                value="1"
                                                 x-bind:disabled="! providerEnabled"
                                                 class="inline-flex h-9 items-center justify-center whitespace-nowrap rounded-full border border-zinc-300 bg-white px-4 text-sm font-semibold text-zinc-700 transition hover:border-zinc-400 hover:text-zinc-950"
                                             >
@@ -508,9 +544,6 @@
                                 </form>
 
                                 @if ($integration['testable'])
-                                    <form id="test-{{ $integration['key'] }}" method="POST" action="{{ route('admin.settings.external-services.test', $integration['key']) }}" class="hidden">
-                                        @csrf
-                                    </form>
                                 @endif
                             @else
                                 <p class="mt-4 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs leading-5 text-zinc-600">
@@ -520,6 +553,30 @@
                         </article>
                     @endforeach
                 </div>
+            </section>
+
+            @include('admin.settings.data')
+
+            <section class="admin-panel !rounded-[20px] !p-4 sm:!p-5">
+                <h2 class="text-base font-semibold tracking-tight text-zinc-950">{{ __('admin.settings.password.title') }}</h2>
+                <p class="mt-1 text-sm text-zinc-600">{{ __('admin.settings.password.help') }}</p>
+                <form method="POST" action="{{ route('admin.settings.password.update') }}" class="mt-4 grid gap-3 lg:grid-cols-3">
+                    @csrf
+                    @method('PUT')
+                    <input type="text" value="{{ auth()->user()?->login }}" autocomplete="username" class="hidden" tabindex="-1" aria-hidden="true" readonly>
+                    @foreach (['current_password' => ['current', 'current-password'], 'new_password' => ['new', 'new-password'], 'new_password_confirmation' => ['confirm', 'new-password']] as $name => [$label, $autocomplete])
+                        <label class="block min-w-0 space-y-1">
+                            <span class="block text-xs font-semibold text-zinc-600">{{ __('admin.settings.password.'.$label) }}</span>
+                            <input type="password" name="{{ $name }}" required maxlength="128" @if ($name !== 'current_password') minlength="12" @endif autocomplete="{{ $autocomplete }}" class="h-10 w-full min-w-0 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 text-sm text-zinc-950">
+                            @error($name, 'password')
+                                <span class="block text-xs font-medium text-rose-700">{{ $message }}</span>
+                            @enderror
+                        </label>
+                    @endforeach
+                    <div class="flex justify-end lg:col-span-3">
+                        <button type="submit" class="inline-flex h-10 items-center rounded-full border border-zinc-300 bg-white px-4 text-sm font-semibold text-zinc-700">{{ __('admin.settings.password.submit') }}</button>
+                    </div>
+                </form>
             </section>
         </section>
     </div>

@@ -147,7 +147,7 @@ class ItemLoanTest extends TestCase
             ->assertSee('Azul')
             ->assertSee('Morgan')
             ->assertSee(__('admin.loans.fields.returned_at'))
-            ->assertSee('2026-04-27')
+            ->assertSee(\Carbon\Carbon::parse('2026-04-27')->isoFormat('LL'))
             ->assertSee(__('admin.loans.statuses.returned'));
     }
 

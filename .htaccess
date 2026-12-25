@@ -8,7 +8,7 @@
     # Never expose application internals when the whole project is placed in public_html.
     RewriteRule ^(\.env|\.env\..*|artisan|composer\.(json|lock)|package(-lock)?\.json|vite\.config\.js|phpunit\.xml)$ - [F,L,NC]
     RewriteRule ^(app|bootstrap|config|database|docs|docker|lang|resources|routes|scripts|tests|tickets|vendor)(/|$) - [F,L,NC]
-    RewriteRule ^storage/(app/(?!public/)|framework|logs)(/|$) - [F,L,NC]
+    RewriteRule ^storage/(?!app/public/) - [F,L,NC]
 
     # Standalone installer before Laravel.
     RewriteRule ^install/?$ public/install.php [L]
@@ -23,6 +23,8 @@
     RewriteRule ^ public/index.php [L]
 </IfModule>
 
+# Without mod_rewrite nothing above applies, so refuse everything rather than expose .env.
 <IfModule !mod_rewrite.c>
     Options -Indexes
+    Require all denied
 </IfModule>

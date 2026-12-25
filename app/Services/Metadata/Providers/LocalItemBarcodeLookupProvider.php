@@ -5,13 +5,15 @@ namespace App\Services\Metadata\Providers;
 use App\Models\Item;
 use App\Services\Metadata\BarcodeLookupResult;
 use App\Services\Metadata\Contracts\BarcodeLookupProvider;
+use App\Support\Barcode;
 
 class LocalItemBarcodeLookupProvider implements BarcodeLookupProvider
 {
     public function lookup(string $barcode, ?string $typeHint = null): BarcodeLookupResult
     {
         $item = Item::query()
-            ->where('barcode', trim($barcode))
+            ->whereIn('barcode', Barcode::variants($barcode))
+            ->oldest('id')
             ->first();
 
         if (! $item) {

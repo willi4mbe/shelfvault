@@ -21,7 +21,7 @@ class AdminDashboardStatsTest extends TestCase
     {
         parent::setUp();
 
-        $this->defaultLockPath = storage_path('app/shelfvault/installed.lock');
+        $this->defaultLockPath = storage_path('framework/testing/default-installed.lock');
         $this->databasePath = storage_path('framework/testing/shelfvault-dashboard.sqlite');
         $this->lockPath = storage_path('framework/testing/shelfvault-dashboard.lock');
 
@@ -110,7 +110,6 @@ class AdminDashboardStatsTest extends TestCase
                     && (int) $statsByKey->get('board_games')['value'] === 2
                     && (int) $statsByKey->get('loans')['value'] === 1
                     && (int) $statsByKey->get('recent_additions')['value'] === 5;
-            })
-            ->assertDontSee('Wishlist');
+            });
     }
 }

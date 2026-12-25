@@ -1,24 +1,9 @@
-# Security Policy
+# Security
 
-ShelfVault is beta software. Please do not use it yet as the only copy of important collection data without your own backups.
+Please report problems privately: [send a report](https://github.com/willi4mbe/shelfvault/security/advisories/new). Do not open a public issue.
 
-## Reporting a Vulnerability
+Tell us the version, the type of installation, and how to reproduce the problem. Remove passwords and keys from logs.
 
-If you find a security issue, do not open a public issue with exploit details.
+Only the latest version receives fixes.
 
-Send a private report to the maintainer through GitHub, or contact the maintainer directly if a private channel is available on the profile.
-
-Please include:
-
-- affected version or commit;
-- installation type, for example Docker, local development, o2switch, or cPanel;
-- steps to reproduce;
-- impact;
-- any relevant logs with secrets removed.
-
-## Current Beta Notes
-
-- Keep `.env`, database dumps, generated backups, uploaded files, and API tokens private.
-- Prefer using `public/` as the web root.
-- If a shared host requires installing under `public_html`, keep the root `.htaccess` in place.
-- The in-app update workflow creates private backups before replacing files, but database restore is still manual.
+*Signalez les problèmes de sécurité en privé avec le lien ci-dessus, en français si vous préférez.*
