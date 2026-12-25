@@ -42,6 +42,7 @@ class AdminSettingsController extends Controller
             'libraryName' => $librarySettings->libraryName(),
             'contentTypes' => $this->contentTypes($librarySettings),
             'loansEnabled' => $librarySettings->loansEnabled(),
+            'shelfViewEnabled' => $librarySettings->shelfViewEnabled(),
             'libraryVisibility' => $librarySettings->visibility(),
             'guestPrivateDetails' => $librarySettings->guestsSeePrivateDetails(),
             'wishlistPublic' => $librarySettings->wishlistPublic(),
@@ -70,6 +71,7 @@ class AdminSettingsController extends Controller
             'enabled_types' => ['required', 'array', 'min:1'],
             'enabled_types.*' => ['required', Rule::in($librarySettings->allTypeValues())],
             'loans_enabled' => ['nullable', 'boolean'],
+            'shelf_view_enabled' => ['nullable', 'boolean'],
             'library_visibility' => ['required', Rule::in(['public', 'private'])],
             'guest_private_details' => ['nullable', 'boolean'],
             'wishlist_public' => ['nullable', 'boolean'],
@@ -81,6 +83,7 @@ class AdminSettingsController extends Controller
             'library_name' => __('admin.settings.library.name_label'),
             'enabled_types' => __('admin.settings.library.types_title'),
             'loans_enabled' => __('admin.settings.features.loans_title'),
+            'shelf_view_enabled' => __('admin.settings.features.shelf_title'),
             'library_visibility' => __('admin.settings.visibility.label'),
             'guest_private_details' => __('admin.settings.visibility.private_details_title'),
             'accent_color' => __('admin.settings.appearance.accent_label'),
@@ -92,6 +95,7 @@ class AdminSettingsController extends Controller
         $librarySettings->setLibraryName($validated['library_name']);
         $librarySettings->setEnabledTypes(array_values(array_unique($validated['enabled_types'])));
         $librarySettings->setLoansEnabled($request->boolean('loans_enabled'));
+        $librarySettings->setShelfViewEnabled($request->boolean('shelf_view_enabled'));
         $librarySettings->setVisibility($validated['library_visibility']);
         $librarySettings->setGuestsSeePrivateDetails($request->boolean('guest_private_details'));
         $librarySettings->setWishlistPublic($request->boolean('wishlist_public'));

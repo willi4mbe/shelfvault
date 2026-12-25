@@ -45,8 +45,8 @@ return [
         'label' => 'View',
         'grid' => 'Covers',
         'shelf' => 'Shelf',
-        'shelf_help' => 'Slide a shelf sideways. Tap a case to take it out, then tap its cover.',
-        'take_out' => 'Take out :title',
+        'previous' => 'Previous item',
+        'next' => 'Next item',
         'open' => 'Open',
     ],
     'offline' => [
@@ -55,7 +55,7 @@ return [
         'retry' => 'Try again',
     ],
     'display' => [
-        'size' => 'Size',
+        'size' => 'Cover size',
         'compact' => 'Compact',
         'normal' => 'Normal',
         'large' => 'Large',

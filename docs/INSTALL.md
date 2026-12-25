@@ -31,12 +31,12 @@ You need:
 Steps:
 
 1. Download `ShelfVault-….zip` from the [releases page](https://github.com/willi4mbe/shelfvault/releases). Do not use “Source code”: it is not ready to install.
-2. Extract it into its own folder, for example `~/shelfvault`.
-3. Point your domain or subdomain at `~/shelfvault/public`.
+2. Extract it in your home folder. It creates a `ShelfVault` folder.
+3. Point your domain or subdomain at `~/ShelfVault/public`.
 4. Turn on HTTPS for that domain. In cPanel, use Let's Encrypt or AutoSSL.
 5. Open `https://your-domain/install.php` and follow the steps.
 
-If your host forces you to use `public_html`, extract everything there. The `.htaccess` file then blocks the private folders. This needs Apache or LiteSpeed; with Nginx, always point the site at `public`.
+If your host forces you to use `public_html`, move everything inside the `ShelfVault` folder there, hidden files included. The `.htaccess` file then blocks the private folders. This needs Apache or LiteSpeed; with Nginx, always point the site at `public`.
 
 The setup page locks itself when it is done.
 
@@ -74,7 +74,7 @@ docker compose pull && docker compose up -d
 **Web hosting, from beta.7 or older**: update by hand this once. The old updater could delete files that are not part of ShelfVault.
 
 1. Export the database with phpMyAdmin and copy the whole folder.
-2. Extract the new ZIP over the existing files. It contains neither your `.env` nor your covers.
+2. Extract the new ZIP elsewhere, then copy everything inside its `ShelfVault` folder over the existing files, hidden files included. It contains neither your `.env` nor your covers.
 3. Delete the `.php` files in `bootstrap/cache` and `storage/framework/views`.
 4. Check that the site still uses PHP 8.3 or newer: replacing `.htaccess` can reset it.
 

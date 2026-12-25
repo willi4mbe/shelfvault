@@ -25,7 +25,7 @@ Est-ce que j'ai déjà ce film ? Qui a emprunté ce jeu ? ShelfVault répond dep
 <table>
   <tr>
     <td width="25%"><img src="docs/images/phone-covers.jpg" alt="Grille de jaquettes sur un téléphone"></td>
-    <td width="25%"><img src="docs/images/phone-shelf.jpg" alt="Vue étagère avec un boîtier sorti"></td>
+    <td width="25%"><img src="docs/images/phone-shelf.jpg" alt="Vue étagère : une jaquette devant, les autres sur les côtés"></td>
     <td width="25%"><img src="docs/images/phone-item.jpg" alt="Fiche d'un film avec sa grande jaquette"></td>
     <td width="25%"><img src="docs/images/phone-scan.jpg" alt="Ajout d'un objet par code-barres"></td>
   </tr>
@@ -55,7 +55,7 @@ Est-ce que j'ai déjà ce film ? Qui a emprunté ce jeu ? ShelfVault répond dep
 | | |
 |---|---|
 | 🎬 **Quatre collections** | Films, séries, jeux vidéo et jeux de société, avec format, état, emplacement et notes. |
-| 📚 **Vue étagère** | Vos boîtiers côte à côte : faites glisser la planche et sortez-en un. |
+| 📚 **Vue étagère** | Faites défiler vos jaquettes une par une, au doigt, à la souris ou au clavier. Vous pouvez la désactiver. |
 | 📷 **Scan de code-barres** | Visez le boîtier avec le téléphone. ShelfVault dit tout de suite si vous l'avez déjà. |
 | 🪄 **Fiches automatiques** | Jaquettes et descriptions depuis TMDB, IGDB et BoardGameGeek, si vous le souhaitez. |
 | 🤝 **Prêts** | Qui a quoi, depuis quand, et pour quand. |
@@ -87,7 +87,7 @@ Ouvrez `http://votre-serveur:8080` et suivez les étapes.
 Il faut PHP 8.3 ou plus récent et une base MySQL ou MariaDB vide.
 
 1. Téléchargez le ZIP de la [dernière version](https://github.com/willi4mbe/shelfvault/releases).
-2. Extrayez-le sur l'hébergement et faites pointer le domaine vers son dossier `public`.
+2. Extrayez-le sur l'hébergement et faites pointer le domaine vers `ShelfVault/public`.
 3. Ouvrez `https://votre-domaine/install.php` et suivez les étapes.
 
 Le [guide d'installation](docs/INSTALL.fr.md) explique le HTTPS, les mises à jour, les sauvegardes et les problèmes courants.

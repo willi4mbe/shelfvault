@@ -1,3 +1,4 @@
+@inject('librarySettings', 'App\Services\Library\LibrarySettings')
 @php
     $searchReturn = $searchReturn ?? 'recent';
     $sortPrefix = filled($filters['search'] ?? null)
@@ -35,43 +36,62 @@
             </label>
 
             <div
-                class="library-view-switch"
-                role="group"
-                aria-label="{{ __('library.view.label') }}"
+                class="library-size"
                 x-data="{
-                    view: document.documentElement.dataset.libraryView || 'grid',
-                    choose(view) {
-                        this.view = view;
-                        document.documentElement.dataset.libraryView = view;
-                        try { localStorage.setItem('libraryView', view); } catch (error) {}
+                    open: false,
+                    size: document.documentElement.dataset.posterDensity || '1',
+                    choose(size) {
+                        this.size = size;
+                        document.documentElement.dataset.posterDensity = size;
+                        try { localStorage.setItem('libraryPosterDensity', size); } catch (error) {}
                     }
                 }"
+                x-on:click.outside="open = false"
+                x-on:keydown.escape="open = false; $refs.button.focus()"
             >
-                @foreach (['grid', 'shelf'] as $view)
-                    <button type="button" x-on:click="choose('{{ $view }}')" x-bind:aria-pressed="(view === '{{ $view }}').toString()">
-                        @include('admin.icon', ['name' => $view, 'class' => 'h-5 w-5'])
-                        <span>{{ __('library.view.'.$view) }}</span>
-                    </button>
-                @endforeach
+                <button
+                    type="button"
+                    class="library-size-button"
+                    x-ref="button"
+                    x-on:click="open = ! open"
+                    x-bind:aria-expanded="open.toString()"
+                    aria-label="{{ __('library.display.size') }}"
+                    title="{{ __('library.display.size') }}"
+                >
+                    @include('admin.icon', ['name' => 'sliders', 'class' => 'h-5 w-5'])
+                </button>
+                <div class="library-size-panel" x-cloak x-show="open" x-transition.opacity.duration.150ms role="group" aria-label="{{ __('library.display.size') }}">
+                    <p>{{ __('library.display.size') }}</p>
+                    <div>
+                        @foreach (['compact', 'normal', 'large'] as $size)
+                            <button type="button" x-on:click="choose('{{ $loop->index }}')" x-bind:aria-pressed="(size === '{{ $loop->index }}').toString()">{{ __('library.display.'.$size) }}</button>
+                        @endforeach
+                    </div>
+                </div>
             </div>
 
-            <div
-                class="library-density-control"
-                x-data="{
-                    density: localStorage.getItem('libraryPosterDensity') || '1',
-                    apply() {
-                        document.documentElement.dataset.posterDensity = this.density;
-                        localStorage.setItem('libraryPosterDensity', this.density);
-                    }
-                }"
-                x-init="apply(); $watch('density', () => apply())"
-            >
-                <label>
-                    <span>{{ __('library.display.size') }}</span>
-                    <input type="range" min="0" max="2" step="1" x-model="density" aria-label="{{ __('library.display.size') }}">
-                </label>
-                <span class="library-density-value" x-text="{0: @js(__('library.display.compact')), 1: @js(__('library.display.normal')), 2: @js(__('library.display.large'))}[density]"></span>
-            </div>
+            @if ($librarySettings->shelfViewEnabled())
+                <div
+                    class="library-view-switch"
+                    role="group"
+                    aria-label="{{ __('library.view.label') }}"
+                    x-data="{
+                        view: document.documentElement.dataset.libraryView || 'grid',
+                        choose(view) {
+                            this.view = view;
+                            document.documentElement.dataset.libraryView = view;
+                            try { localStorage.setItem('libraryView', view); } catch (error) {}
+                        }
+                    }"
+                >
+                    @foreach (['grid', 'shelf'] as $view)
+                        <button type="button" x-on:click="choose('{{ $view }}')" x-bind:aria-pressed="(view === '{{ $view }}').toString()">
+                            @include('admin.icon', ['name' => $view, 'class' => 'h-5 w-5'])
+                            <span>{{ __('library.view.'.$view) }}</span>
+                        </button>
+                    @endforeach
+                </div>
+            @endif
         </div>
     </div>
 </div>

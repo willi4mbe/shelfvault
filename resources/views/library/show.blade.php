@@ -69,8 +69,11 @@
             @if ($coverUrl)
                 <img src="{{ $coverUrl }}" alt="" class="library-detail-backdrop" aria-hidden="true">
             @endif
-            <div class="library-detail-cover">
+            <div class="library-detail-cover library-cover-{{ $item->type->value }}">
                 @if ($coverUrl)
+                    @if ($item->type === \App\Enums\ItemType::BoardGame)
+                        <img src="{{ $coverUrl }}" alt="" class="library-cover-fill">
+                    @endif
                     <img src="{{ $coverUrl }}" alt="{{ $item->title }}" class="h-full w-full object-cover">
                 @else
                     <div class="library-poster-placeholder">

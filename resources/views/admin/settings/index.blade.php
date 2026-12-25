@@ -128,6 +128,23 @@
                         </div>
 
                         <div class="mt-4 rounded-xl border border-zinc-200 bg-white/85 px-3 py-3">
+                            <label class="flex items-start justify-between gap-4">
+                                <span class="min-w-0">
+                                    <span class="block text-sm font-semibold text-zinc-900">{{ __('admin.settings.features.shelf_title') }}</span>
+                                    <span class="mt-1 block text-xs leading-5 text-zinc-500">{{ __('admin.settings.features.shelf_help') }}</span>
+                                </span>
+                                <input type="hidden" name="shelf_view_enabled" value="0">
+                                <input
+                                    type="checkbox"
+                                    name="shelf_view_enabled"
+                                    value="1"
+                                    @checked((bool) old('shelf_view_enabled', $shelfViewEnabled))
+                                    class="mt-1 h-4 w-4 rounded border-zinc-300 text-zinc-950 focus:ring-zinc-500"
+                                >
+                            </label>
+                        </div>
+
+                        <div class="mt-4 rounded-xl border border-zinc-200 bg-white/85 px-3 py-3">
                             <p class="text-sm font-semibold text-zinc-900">{{ __('admin.settings.visibility.label') }}</p>
                             <p class="mt-1 text-xs leading-5 text-zinc-500">{{ __('admin.settings.visibility.help') }}</p>
                             <fieldset class="mt-3 grid gap-2 sm:grid-cols-2">

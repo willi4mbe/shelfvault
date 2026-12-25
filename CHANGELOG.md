@@ -1,5 +1,26 @@
 # What's new
 
+## 0.1.0-beta.9
+
+### New
+
+- **Shelf view redesigned**: the furniture is gone. One cover faces you, the others stand at its sides, and you slide through them.
+- The shelf view can be turned off in `Settings` > `Features`.
+- Cover size now lives in a small button next to the sort menu.
+
+### Fixed
+
+- The search bar and buttons no longer move when you switch between covers and shelf.
+- Board game boxes are shown whole instead of being cropped to a film cover, and the board game page uses square frames.
+- **Updating from the settings works again.** The beta.8 updater stopped halfway and put the old files back.
+
+### Under the hood
+
+- The ZIP now holds a single `ShelfVault` folder. When installing by hand, use what is inside it.
+- Every release is now tested with a real update before it is published.
+- Updated PHP and interface components. The Docker image is now built with Node 26.
+- There are no database changes.
+
 ## 0.1.0-beta.8
 
 ### New

@@ -45,8 +45,8 @@ return [
         'label' => 'Affichage',
         'grid' => 'Jaquettes',
         'shelf' => 'Étagère',
-        'shelf_help' => 'Faites glisser une étagère. Touchez un boîtier pour le sortir, puis sa jaquette.',
-        'take_out' => 'Sortir :title',
+        'previous' => 'Objet précédent',
+        'next' => 'Objet suivant',
         'open' => 'Voir',
     ],
     'offline' => [
@@ -55,7 +55,7 @@ return [
         'retry' => 'Réessayer',
     ],
     'display' => [
-        'size' => 'Taille',
+        'size' => 'Taille des jaquettes',
         'compact' => 'Compact',
         'normal' => 'Normal',
         'large' => 'Grand',
