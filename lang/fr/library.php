@@ -54,6 +54,11 @@ return [
         'text' => 'ShelfVault n’arrive pas à joindre votre bibliothèque. Vérifiez votre connexion, puis réessayez.',
         'retry' => 'Réessayer',
     ],
+    'theme' => [
+        'auto' => 'Thème : auto',
+        'light' => 'Thème : clair',
+        'dark' => 'Thème : sombre',
+    ],
     'display' => [
         'size' => 'Taille des jaquettes',
         'compact' => 'Compact',

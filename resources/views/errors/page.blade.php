@@ -17,6 +17,7 @@
             h1 { margin: .5rem 0; font-size: 1.7rem; }
             p { max-width: 25rem; margin: 0 auto 1.4rem; color: rgba(255, 255, 255, .7); line-height: 1.6; }
             a { display: inline-block; padding: .8rem 1.4rem; border-radius: 999px; background: #f97316; color: #170d02; font-weight: 800; text-decoration: none; }
+            @media (prefers-color-scheme: light) { body { background: linear-gradient(180deg, #ffffff, #ececef); color: #18181b; } p, small { color: rgba(24, 24, 27, .72); } }
         </style>
     </head>
     <body>
