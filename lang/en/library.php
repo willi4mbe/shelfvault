@@ -54,6 +54,11 @@ return [
         'text' => 'ShelfVault cannot reach your library. Check your connection, then try again.',
         'retry' => 'Try again',
     ],
+    'theme' => [
+        'auto' => 'Theme: automatic',
+        'light' => 'Theme: light',
+        'dark' => 'Theme: dark',
+    ],
     'display' => [
         'size' => 'Cover size',
         'compact' => 'Compact',
