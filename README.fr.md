@@ -87,7 +87,7 @@ Ouvrez `http://votre-serveur:8080` et suivez les étapes.
 Il faut PHP 8.3 ou plus récent et une base MySQL ou MariaDB vide.
 
 1. Téléchargez le ZIP de la [dernière version](https://github.com/willi4mbe/shelfvault/releases).
-2. Extrayez-le sur l'hébergement et faites pointer le domaine vers son dossier `public`.
+2. Extrayez-le sur l'hébergement et faites pointer le domaine vers `ShelfVault/public`.
 3. Ouvrez `https://votre-domaine/install.php` et suivez les étapes.
 
 Le [guide d'installation](docs/INSTALL.fr.md) explique le HTTPS, les mises à jour, les sauvegardes et les problèmes courants.

@@ -94,7 +94,7 @@ Open `http://your-server:8080` and follow the setup.
 You need PHP 8.3 or newer and an empty MySQL or MariaDB database.
 
 1. Download the ZIP from the [latest release](https://github.com/willi4mbe/shelfvault/releases).
-2. Extract it on your hosting and point your domain at its `public` folder.
+2. Extract it on your hosting and point your domain at `ShelfVault/public`.
 3. Open `https://your-domain/install.php` and follow the setup.
 
 The [installation guide](docs/INSTALL.md) covers HTTPS, updates, backups and common problems.
