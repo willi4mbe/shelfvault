@@ -6,6 +6,10 @@
 
 - **Light, dark or automatic theme**: use the sun and moon button in the menu. Automatic follows your phone or computer, and is the default.
 
+### Security
+
+- Two bundled components (`league/commonmark` and `nesbot/carbon`) are updated to versions that fix recently published advisories.
+
 ### Under the hood
 
 - There are no database changes.
