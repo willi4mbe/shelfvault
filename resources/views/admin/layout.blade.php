@@ -28,16 +28,19 @@
                     </span>
                     <span class="truncate text-sm font-semibold">{{ __('admin.brand') }}</span>
                 </a>
-                <button
-                    type="button"
-                    x-on:click="menuOpen = ! menuOpen"
-                    class="library-icon-button"
-                    aria-controls="admin-mobile-menu"
-                    x-bind:aria-expanded="menuOpen.toString()"
-                >
-                    @include('admin.icon', ['name' => 'menu', 'class' => 'h-5 w-5'])
-                    <span class="sr-only">{{ __('library.navigation.menu') }}</span>
-                </button>
+                <div class="flex items-center gap-2">
+                    @include('partials.theme-switch')
+                    <button
+                        type="button"
+                        x-on:click="menuOpen = ! menuOpen"
+                        class="library-icon-button"
+                        aria-controls="admin-mobile-menu"
+                        x-bind:aria-expanded="menuOpen.toString()"
+                    >
+                        @include('admin.icon', ['name' => 'menu', 'class' => 'h-5 w-5'])
+                        <span class="sr-only">{{ __('library.navigation.menu') }}</span>
+                    </button>
+                </div>
             </header>
 
             <div
@@ -75,6 +78,7 @@
                     </div>
 
                     <div class="library-sidebar-footer">
+                        @include('partials.theme-switch', ['withLabel' => true])
                         <span class="text-xs font-medium text-white/52">
                             {{ __('admin.footer.version', ['version' => config('shelfvault.version')]) }}
                         </span>
@@ -104,6 +108,7 @@
                 </div>
 
                 <div class="library-sidebar-footer">
+                    @include('partials.theme-switch', ['withLabel' => true])
                     <span class="text-xs font-medium text-white/52">
                         {{ __('admin.footer.version', ['version' => config('shelfvault.version')]) }}
                     </span>

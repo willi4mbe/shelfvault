@@ -33,6 +33,17 @@
         @case('grid')
             <rect x="4" y="4" width="6.5" height="7" rx="1"></rect><rect x="13.5" y="4" width="6.5" height="7" rx="1"></rect><rect x="4" y="13.5" width="6.5" height="7" rx="1"></rect><rect x="13.5" y="13.5" width="6.5" height="7" rx="1"></rect>
             @break
+        @case('sun')
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"></path>
+            @break
+        @case('moon')
+            <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"></path>
+            @break
+        @case('theme-auto')
+            <circle cx="12" cy="12" r="8.5"></circle>
+            <path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"></path>
+            @break
         @case('sliders')
             <path d="M4 8h9M17 8h3M4 16h3M11 16h9"></path>
             <circle cx="15" cy="8" r="2"></circle>

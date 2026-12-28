@@ -25,6 +25,7 @@
                     </span>
                     <span class="truncate text-sm font-semibold">{{ $libraryName }}</span>
                 </a>
+                @include('partials.theme-switch')
             </header>
 
             <div x-cloak x-show="searchOpen" x-transition.opacity.duration.150ms class="library-quick-search lg:hidden">
@@ -55,6 +56,7 @@
                 @include('library.partials.navigation', ['navigation' => $navigation])
 
                 <div class="library-sidebar-footer">
+                    @include('partials.theme-switch', ['withLabel' => true])
                     @include('partials.language-switch')
                     <a href="{{ route('login') }}" class="library-admin-link">
                         @include('admin.icon', ['name' => 'auth', 'class' => 'h-4 w-4'])
@@ -90,7 +92,8 @@
                     @include('library.partials.navigation', ['navigation' => $navigation])
 
                     <div class="library-sidebar-footer">
-                        @include('partials.language-switch')
+                        @include('partials.theme-switch', ['withLabel' => true])
+                    @include('partials.language-switch')
                     <a href="{{ route('login') }}" class="library-admin-link">
                             @include('admin.icon', ['name' => 'auth', 'class' => 'h-4 w-4'])
                             <span>{{ __('library.navigation.admin') }}</span>
