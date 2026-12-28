@@ -61,6 +61,7 @@ Est-ce que j'ai déjà ce film ? Qui a emprunté ce jeu ? ShelfVault répond dep
 | 🤝 **Prêts** | Qui a quoi, depuis quand, et pour quand. |
 | 💛 **Liste de souhaits** | Gardez à part ce que vous cherchez, puis ajoutez-le à la collection d'un geste. |
 | 👀 **Partage** | Laissez vos amis regarder, ou gardez tout privé. Emprunteurs, notes et emplacements sont masqués aux visiteurs par défaut. |
+| 🌗 **Clair ou sombre** | Choisissez le thème dans le menu, ou laissez-le suivre votre appareil. |
 | 📱 **Comme une application** | À ajouter à l'écran d'accueil sur iPhone, iPad ou Android. |
 | 💾 **Vos données sont à vous** | Import et export CSV, et sauvegardes à restaurer depuis les paramètres. |
 

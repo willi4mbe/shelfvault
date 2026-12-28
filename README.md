@@ -68,6 +68,7 @@ Do I already own this film? Who borrowed that game? ShelfVault answers from your
 | 🤝 **Loans** | Who has what, since when, and when it should come back. |
 | 💛 **Wishlist** | Keep what you are looking for apart, then move it to the collection in one tap. |
 | 👀 **Sharing** | Let friends browse, or keep everything private. Borrowers, notes and locations stay hidden from visitors by default. |
+| 🌗 **Light or dark** | Pick a theme from the menu, or let it follow your device. |
 | 📱 **Feels like an app** | Add it to your home screen on iPhone, iPad or Android. |
 | 💾 **Your data is yours** | CSV import and export, plus backups you can restore from the settings. |
 

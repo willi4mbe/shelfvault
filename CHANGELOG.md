@@ -1,5 +1,15 @@
 # What's new
 
+## 0.1.0-beta.10
+
+### New
+
+- **Light, dark or automatic theme**: use the sun and moon button in the menu. Automatic follows your phone or computer, and is the default.
+
+### Under the hood
+
+- There are no database changes.
+
 ## 0.1.0-beta.9
 
 ### New
